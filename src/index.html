@@ -2,24 +2,37 @@
 <style>
 @font-face{font-family:Lil;src:url(data:font/woff2;base64,%LILITA%)}
 @font-face{font-family:Nun;src:url(data:font/woff2;base64,%NUNITO%)}
+@font-face{font-family:Lil;src:url(data:font/woff2;base64,%NUNEXT%);unicode-range:U+0100-0130,U+0132-02BA}
+@font-face{font-family:Lil;src:url(data:font/woff2;base64,%NUNITO%);unicode-range:U+0131}
+@font-face{font-family:Nun;src:url(data:font/woff2;base64,%NUNEXT%);unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1a1048;font-family:Nun,sans-serif;color:#fff;user-select:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%}
+canvas#c{touch-action:none;position:fixed;inset:0;width:100%;height:100%}
 #ui{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none}
 .p{position:absolute;background:#241650e0;border:4px solid #120a30;border-radius:20px;box-shadow:inset 0 3px 0 #6a4fc055,0 6px 0 #0a052055}
 .n{font-family:Lil;letter-spacing:.5px;text-shadow:0 3px 0 #120a30}
 #coins{left:36px;top:32px;height:76px;padding:0 30px 0 84px;font-size:42px;line-height:66px;color:#ffd75a;min-width:230px}
 #coins svg{position:absolute;left:-10px;top:-10px;width:88px}
-#lvl{left:36px;top:128px;width:270px;height:46px;font-size:22px;line-height:38px;padding-left:18px}
-.bar{position:absolute;background:#0e0728;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;width:0}
-#lvl .bar{left:92px;right:12px;top:11px;height:16px}#lvl i{background:#b78bff}
+#rate{position:absolute;left:52px;top:112px;font-size:24px;color:#8dffb0}
+#lvl{left:36px;top:150px;width:300px;height:66px;font-size:22px;line-height:32px;padding-left:18px}.bar{position:absolute;background:#0e0728;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;width:0}
+#lvl .bar{left:18px;right:16px;bottom:9px;height:12px}#lvl i{background:#b78bff}#pop{position:absolute;left:52px;top:226px;font-size:22px;color:#d9ccff}
 #quest{right:36px;top:32px;width:370px;padding:16px 22px 20px}
 #quest h4{margin:0 0 6px;font:400 24px Lil;color:#ffd75a}#quest div.t{font-size:22px;display:flex;justify-content:space-between}
 #quest .bar{position:relative;height:18px;margin-top:10px}#quest i{background:#6fe08a}
 #cargo{left:36px;bottom:36px;width:360px;height:96px;padding:12px 20px 0 96px;font-size:24px}
 #cargo svg{position:absolute;left:14px;top:12px;width:66px}#cargo b{float:right;font-weight:400}#cargo .bar{left:96px;right:18px;bottom:16px;height:22px}#cargo i{background:#4fd0c8}
-#shop{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);display:flex;gap:14px;background:none;border:0;box-shadow:none}
+#shop{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);display:flex;gap:12px;background:none;border:0;box-shadow:none}
 .s{position:relative;width:128px;height:128px;background:#241650e0;border:4px solid #120a30;border-radius:20px;text-align:center;pointer-events:auto;cursor:pointer;box-shadow:inset 0 3px 0 #6a4fc055}
 .s svg{width:62px;margin-top:9px}.s span{position:absolute;left:0;right:0;bottom:7px;font-size:23px;color:#ffd75a}.s em{position:absolute;left:9px;top:4px;font:400 18px Lil;color:#b9a6f0}.s u{position:absolute;right:9px;top:4px;font:400 18px Lil;color:#fff;text-decoration:none}
+#open{width:150px}.s small{display:block;font:400 17px Lil;margin-top:-4px;color:#e9e0ff}
+#panel{left:50%;top:50%;width:1060px;height:720px;transform:translate(-50%,-50%);padding:24px 30px;pointer-events:auto;background:#241650f5;display:none}
+#tabs{display:flex;gap:10px;margin-bottom:18px}.tab,.amt,.x{font:400 27px Lil;color:#cbbcf5;background:#3a2673;border:3px solid #120a30;border-radius:14px;padding:9px 20px;cursor:pointer}.tab.on,.amt.on{background:#ffc23c;color:#3a1c08}.x{margin-left:auto;background:#d8485a;color:#fff}
+#amts{position:absolute;right:30px;bottom:22px;display:flex;gap:8px}.amt{font-size:22px;padding:6px 16px}
+.row{display:flex;align-items:center;gap:20px;background:#34216b;border:3px solid #120a30;border-radius:16px;padding:12px 18px;margin-bottom:12px;height:116px}.row svg{width:76px;flex:none}.row div{flex:1}.row h3{margin:0;font:400 29px Lil}.row h3 em{font-style:normal;color:#b9a6f0;font-size:22px;margin-left:8px}.row p{margin:2px 0 0;font-size:20px;color:#cfc3f2}.row p b{color:#8dffb0}
+.buy{font:400 28px Lil;min-width:200px;padding:14px 12px;border-radius:14px;border:3px solid #120a30;background:#5fcf6a;color:#0f3316;cursor:pointer;box-shadow:inset 0 -5px 0 #2f8f48}.buy.no{background:#6b5f8c;color:#c7bde0;box-shadow:inset 0 -5px 0 #4a4068}
+#reb{text-align:center;padding:30px 60px;font-size:26px;line-height:1.45}#reb h2{font:400 60px Lil;color:#ffd9f4;margin:10px}#reb .buy{margin-top:24px;min-width:420px}
+#lang{position:absolute;left:52px;top:262px;font-size:18px;color:#fff;text-shadow:0 2px 4px #120a30;pointer-events:auto;cursor:pointer}
+#toast{position:absolute;left:0;right:0;top:210px;text-align:center;font:400 54px Lil;color:#ffd75a;text-shadow:0 4px 0 #120a30,0 0 18px #120a30;opacity:0}#toast small{display:block;font-size:32px;color:#fff}
+#stick{position:absolute;width:190px;height:190px;margin:-95px;border-radius:50%;background:#ffffff22;border:4px solid #ffffff44;display:none}#stick i{position:absolute;left:55px;top:55px;width:72px;height:72px;border-radius:50%;background:#ffffff88}
 .s.no{filter:saturate(.35) brightness(.72)}
 #map{right:36px;bottom:36px;width:250px;height:200px;overflow:hidden;padding:0}#map canvas{width:100%;height:100%}
 #ver{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:22px;color:#efe8ff;text-shadow:0 2px 4px #120a30}
@@ -35,9 +48,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%}
 #press{position:absolute;left:0;right:0;bottom:80px;font-size:30px;text-shadow:0 3px 8px #160a3c}
 #fade{position:absolute;inset:0;background:#120a30;opacity:0}
 </style></head><body><canvas id="c"></canvas><div id="ui">
-<div id="hud"><div id="coins" class="p n"></div><div id="lvl" class="p n"><span></span><div class="bar"><i></i></div></div>
+<div id="hud"><div id="coins" class="p n"></div><div id="rate" class="n"></div><div id="pop" class="n"></div><div id="lang"></div><div id="lvl" class="p n"><span></span><div class="bar"><i></i></div></div>
 <div id="quest" class="p"><h4></h4><div class="t"><span></span><span></span></div><div class="bar"><i></i></div></div>
-<div id="cargo" class="p n">Cargo<b></b><div class="bar"><i></i></div></div><div id="shop"></div>
-<div id="map" class="p"><canvas width="250" height="200"></canvas></div><div id="float"></div><div id="fly"></div></div>
-<div id="title"><div id="logo"></div><div id="sub">Underwater Farming Game</div><div id="press">Press any key to start &nbsp;·&nbsp; WASD to drive</div></div>
-<div id="ver">Early prototype v0.1</div><div id="fade"></div></div><script>%JS%</script></body></html>
+<div id="cargo" class="p n"><span></span><b></b><div class="bar"><i></i></div></div><div id="shop"></div>
+<div id="map" class="p"><canvas width="250" height="200"></canvas></div><div id="toast"></div><div id="float"></div><div id="fly"></div></div>
+<div id="stick"><i></i></div><div id="panel" class="p"></div><div id="title"><div id="logo"></div><div id="sub"></div><div id="press"></div></div>
+<div id="ver"></div><div id="fade"></div></div><script>%JS%</script></body></html>

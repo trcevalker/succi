@@ -10,7 +10,7 @@ float vor(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i).x,h2(i+vec2(1,0)).x,f.x),mix(h2(i+vec2(0,1)).x,h2(i+vec2(1,1)).x,f.x),f.y);}
 float caus(vec2 p){p+=.35*vec2(sin(p.y*1.3+uT*.6),cos(p.x*1.1+uT*.5));return pow(1.-smoothstep(0.,.2,vor(p*.42)),2.)*(.35+.65*vn(p*.2+uT*.08));}
 `;
-export function fx(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uT=U.uT;
+export function fx(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uT=U.uT;Object.assign(s.uniforms,o.un||{});
  s.vertexShader='uniform float uT;varying vec3 vW;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  ${o.out?'transformed+=normalize(normal)*'+o.out.toFixed(4)+';':''}
  ${o.sway?`#ifdef USE_INSTANCING
@@ -21,14 +21,14 @@ export function fx(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uT=U.uT;
  w4=instanceMatrix*w4;
  #endif
  vW=(modelMatrix*w4).xyz;`);
- if(!o.out)s.fragmentShader=CA+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(o.col||'')).replace('#include <opaque_fragment>',`
+ if(!o.out&&!o.plain)s.fragmentShader=(o.pre||'')+CA+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(o.col||'')).replace('#include <opaque_fragment>',`
  vec3 nW=inverseTransformDirection(normal,viewMatrix);
  outgoingLight+=diffuseColor.rgb*vec3(.75,.85,1.25)*caus(vW.xz)*max(nW.y,0.)*${(o.c??.55).toFixed(2)};
  float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);outgoingLight+=vec3(.42,.3,.95)*rim*${(o.rim??.45).toFixed(2)};
  #include <opaque_fragment>`)};
- m.customProgramCacheKey=()=>JSON.stringify(o);return m}
+ m.customProgramCacheKey=()=>JSON.stringify({...o,un:0});return m}
 const mc={};
-export function mat(c,o={}){const k=c+JSON.stringify(o);if(mc[k])return mc[k];const {fxo,...r}=o;return mc[k]=fx(new T.MeshToonMaterial({color:c,gradientMap:g,...r}),fxo)}
+export function mat(c,o={}){const k=c+JSON.stringify({...o,un:0});if(mc[k])return mc[k];const {fxo,...r}=o;return mc[k]=fx(new T.MeshToonMaterial({color:c,gradientMap:g,...r}),fxo)}
 const om={};export const outM=(t,sway)=>om[t+''+sway]??=fx(new T.MeshBasicMaterial({color:0x140b30,side:T.BackSide}),{out:t,sway});
 export function smooth(geo){let q=geo.clone();for(const k of Object.keys(q.attributes))if(k!='position')q.deleteAttribute(k);q=mergeVertices(q,1e-3);q.computeVertexNormals();return q}
 export const G={
