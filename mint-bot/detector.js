@@ -1,0 +1,206 @@
+// Blokları tarar; yeni projelerdeki ilk ücretli alımları bulur.
+import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString, hex, RpcError } from './chain.js';
+
+const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
+const ZERO_ADDR = '0x' + '0'.repeat(40);
+
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [] });
+
+export function parseLog(l) {
+  const base = { address: l.address.toLowerCase(), tx: l.transactionHash, block: Number(l.blockNumber) };
+  const t = l.topics;
+  if (t[0] === TRANSFER && t.length === 4)
+    return { ...base, kind: 'nft', from: topicAddr(t[1]), to: topicAddr(t[2]), id: BigInt(t[3]).toString(), amount: 1n };
+  if (t[0] === TRANSFER && t.length === 3 && l.data?.length >= 66)
+    return { ...base, kind: 'token', from: topicAddr(t[1]), to: topicAddr(t[2]), amount: BigInt(l.data.slice(0, 66)) };
+  if ((t[0] === SINGLE || t[0] === BATCH) && t.length === 4) {
+    const w = i => BigInt('0x' + (l.data.slice(2 + i * 64, 66 + i * 64) || '0'));
+    let id, amount;
+    if (t[0] === SINGLE) [id, amount] = [w(0), w(1)];
+    else {
+      const a = Number(w(0) / 32n), b = Number(w(1) / 32n), n = Math.min(Number(w(b)), 500);
+      id = w(a + 1); amount = 0n;
+      for (let i = 1; i <= n; i++) amount += w(b + i);
+    }
+    return { ...base, kind: 'nft', erc1155: true, from: topicAddr(t[2]), to: topicAddr(t[3]), id: id.toString(), amount };
+  }
+  return null;
+}
+
+export class Detector {
+  constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log }); }
+
+  // true: yeni, false: eski, null: anlaşılamadı
+  async isYoung(addr, block) {
+    const past = Math.max(1, block - Math.round(this.cfg.maxAgeHours * BLOCKS_PER_HOUR));
+    try {
+      const code = await this.chain.rpc('eth_getCode', [addr, hex(past)]);
+      return !code || code === '0x';
+    } catch (e) {
+      if (!(e instanceof RpcError)) throw e; // düğüm eski blokları tutmuyor: explorer'a sor
+      const a = await this.chain.explore(`addresses/${addr}`);
+      const tx = a?.creation_transaction_hash && await this.chain.tx(a.creation_transaction_hash);
+      return tx?.blockNumber ? Number(tx.blockNumber) > past : null;
+    }
+  }
+
+  async origin(addr, block) {
+    if (!block) return null;
+    try { return await this.chain.creation(addr, Math.max(1, block - Math.round(this.cfg.maxAgeHours * BLOCKS_PER_HOUR)), block); }
+    catch (e) { if (!(e instanceof RpcError)) throw e; }
+    const h = (await this.chain.explore(`addresses/${addr}`))?.creation_transaction_hash, tx = h && await this.chain.tx(h);
+    return tx ? { block: Number(tx.blockNumber), tx: h, from: tx.from.toLowerCase() } : null;
+  }
+
+  // Bot görmeden önce kaç farklı cüzdana ulaşmış. Ink RPC tek seferde 1000 blok veriyor; en fazla son ~8 saate bakılır.
+  async holdersBefore(addr, from, to) {
+    const seen = new Set();
+    for (let t = to, i = 0; t >= from && i < 30 && seen.size <= this.cfg.maxHolders; t -= 1000, i++)
+      for (const l of await this.chain.logs(Math.max(from, t - 999), t, { address: [addr], topics: [[TRANSFER, SINGLE, BATCH]] })) {
+        const p = parseLog(l);
+        if (p) seen.add(p.to);
+      }
+    return seen.size;
+  }
+
+  async describe(addr, kind, block) {
+    const c = this.chain;
+    const [name, symbol, owner, base, mirror, born] = await Promise.all([
+      c.call(addr, SEL.name), c.call(addr, SEL.symbol), c.call(addr, SEL.owner),
+      kind === 'nft' ? c.call(addr, SEL.baseERC20) : null, kind === 'token' ? c.call(addr, SEL.mirrorERC721) : null,
+      this.origin(addr, block),
+    ]);
+    return {
+      name: decodeString(name), symbol: decodeString(symbol), creationTx: born?.tx ?? null,
+      founders: [...new Set([decodeAddr(owner), born?.from].filter(Boolean))],
+      partner: decodeAddr(base) ?? decodeAddr(mirror),
+      holders: born && born.block < block ? await this.holdersBefore(addr, born.block, block - 1) : 0,
+    };
+  }
+
+  // Token + NFT ikilisi (DN404 gibi) tek proje olarak tutulur.
+  async discover(addr, kind, block, { force = false } = {}) {
+    const s = this.state;
+    if (s.index[addr] || (s.old[addr] && !force)) return s.entities[s.index[addr]];
+    if (!force) {
+      const young = await this.isYoung(addr, block);
+      if (young === null) return this.log(`yaşı anlaşılamadı, atlandı: ${addr}`);
+      if (!young) { s.old[addr] = block; return; }
+    }
+    if (kind === 'token') { // likidite ve kasa makbuzları proje değildir
+      const [t0, asset] = await Promise.all([this.chain.call(addr, SEL.token0), this.chain.call(addr, SEL.asset)]);
+      if (!force && (decodeAddr(t0) || decodeAddr(asset))) { s.old[addr] = block; return; }
+    }
+    const d = await this.describe(addr, kind, force ? 0 : block);
+    const paired = d.partner && s.entities[s.index[d.partner]];
+    if (paired) {
+      if (!paired[kind] || paired[kind] === addr) {
+        paired[kind] = addr; s.index[addr] = paired.id;
+        paired.founders = [...new Set([...paired.founders, ...d.founders])];
+        return paired;
+      }
+    }
+    const e = {
+      id: addr, nft: null, token: null, name: d.name, symbol: d.symbol, founders: d.founders, creationTx: d.creationTx,
+      firstBlock: block, buyers: [], buys: 0, lastTx: null, fired: [], done: !force && d.holders > this.cfg.maxHolders,
+    };
+    e[kind] = addr;
+    s.entities[addr] = e; s.index[addr] = addr;
+    // Karşılıklı doğrulanmayan eşleşme sahte olabilir: bir kontrat başkasının tokenını "eşim" diye gösterebilir.
+    const other = kind === 'nft' ? 'token' : 'nft';
+    if (d.partner && !s.index[d.partner]) {
+      const back = decodeAddr(await this.chain.call(d.partner, kind === 'nft' ? SEL.mirrorERC721 : SEL.baseERC20));
+      if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
+    }
+    this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
+    return e;
+  }
+
+  async process(from, to) {
+    const range = [from, to];
+    const [a, b] = await Promise.all([
+      this.chain.logs(...range, { topics: [TRANSFER, ZERO] }),
+      this.chain.logs(...range, { topics: [[SINGLE, BATCH], null, ZERO] }),
+    ]);
+    const fresh = new Map();
+    for (const l of [...a, ...b].map(parseLog)) if (l && !fresh.has(l.address)) fresh.set(l.address, l);
+    // Sırayla: aynı ikilinin iki yarısı aynı anda işlenirse iki ayrı proje açılırdı.
+    for (const l of fresh.values()) await this.discover(l.address, l.kind, l.block);
+    this.prune(to);
+
+    const watched = Object.keys(this.state.index).filter(x => !this.state.entities[this.state.index[x]].done);
+    const logs = [];
+    for (let i = 0; i < watched.length; i += 100)
+      logs.push(...await this.chain.logs(...range, { address: watched.slice(i, i + 100), topics: [[TRANSFER, SINGLE, BATCH]] }));
+    const groups = new Map();
+    for (const l of logs) {
+      const p = parseLog(l);
+      if (!p) continue;
+      const id = this.state.index[p.address], key = `${id}:${p.tx}`;
+      if (!groups.has(key)) groups.set(key, { id, tx: p.tx, block: p.block, order: Number(l.transactionIndex ?? 0), logs: [] });
+      groups.get(key).logs.push(p);
+    }
+    for (const g of [...groups.values()].sort((x, y) => x.block - y.block || x.order - y.order)) {
+      const e = this.state.entities[g.id];
+      if (e.done) continue;
+      const buy = await this.evaluate(e, g);
+      if (buy) await this.record(e, buy);
+    }
+    this.state.lastBlock = to;
+  }
+
+  async evaluate(e, g) {
+    const tx = await this.chain.tx(g.tx);
+    if (!tx?.to || tx.hash === e.creationTx) return null;
+    const buyer = tx.from.toLowerCase();
+    if (g.logs.some(l => l.from === buyer)) return null; // satış, transfer veya likidite ekleme
+    const got = g.logs.filter(l => l.to === buyer || (l.kind === 'nft' && l.from === ZERO_ADDR));
+    if (!got.length) return null;
+    let wei = BigInt(tx.value), paidWith = 'ETH';
+    if (wei === 0n) {
+      const rc = await this.chain.receipt(g.tx);
+      for (const l of rc?.logs ?? []) {
+        const p = parseLog(l), pay = p?.kind === 'token' && this.cfg.payTokens[p.address];
+        if (pay && p.from === buyer && p.amount > 0n) { wei += p.amount; paidWith = pay; }
+      }
+      if (wei === 0n) return null;
+    }
+    if (paidWith === 'ETH' && wei < this.cfg.minPaymentWei) return null;
+    const nfts = got.filter(l => l.kind === 'nft');
+    return {
+      tx: g.tx, block: g.block, buyer, to: tx.to.toLowerCase(), selector: (tx.input ?? '0x').slice(0, 10),
+      paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
+      nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
+    };
+  }
+
+  async record(e, buy) {
+    e.buys++; e.lastTx = buy.tx;
+    if (buy.nftId !== null) { e.nftId = buy.nftId; e.erc1155 = buy.erc1155; }
+    if (!e.buyers.includes(buy.buyer)) e.buyers.push(buy.buyer);
+    if (!e.nft && !this.cfg.watchTokens) return;
+
+    const reasons = [];
+    if (e.founders.includes(buy.buyer)) reasons.push('founder');
+    if (!e.fired.includes('whale')) {
+      const bal = await this.chain.balance(buy.buyer) + (buy.paidWith === 'ETH' ? BigInt(buy.paid) : 0n);
+      buy.balance = bal.toString();
+      if (bal >= this.cfg.whaleWei) reasons.push('whale');
+    }
+    if (e.buyers.length >= (e.nft ? this.cfg.nftMinBuyers : this.cfg.tokenMinBuyers)) reasons.push('buyers');
+    const news = reasons.filter(r => !e.fired.includes(r));
+    if (news.length) {
+      e.fired.push(...news);
+      await this.onAlert({ entity: structuredClone(e), buy, reasons: news });
+    }
+    if (e.fired.length === 3 || e.buyers.length >= this.cfg.maxEarlyBuyers) e.done = true;
+  }
+
+  prune(block) {
+    const s = this.state, limit = block - this.cfg.maxAgeHours * BLOCKS_PER_HOUR;
+    for (const e of Object.values(s.entities)) if (e.firstBlock < limit) {
+      delete s.entities[e.id];
+      for (const a of [e.nft, e.token]) if (a) { delete s.index[a]; s.old[a] = block; }
+    }
+  }
+}

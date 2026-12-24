@@ -1,0 +1,137 @@
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Chain, sleep, SEL, decodeAddr } from './chain.js';
+import { Detector, newState } from './detector.js';
+import { enrich, render, esc, eth } from './info.js';
+import { Telegram } from './telegram.js';
+
+const here = f => fileURLToPath(new URL(f, import.meta.url));
+if (existsSync(here('.env'))) process.loadEnvFile(here('.env'));
+const env = (k, d) => process.env[k]?.trim() || d;
+const num = (k, d) => {
+  const n = Number(env(k, d));
+  if (!Number.isFinite(n) || n < 0) { console.error(`${k} ayarı sayı olmalı`); process.exit(1); }
+  return n;
+};
+const wei = n => BigInt(Math.round(n * 1e9)) * 10n ** 9n;
+const cfg = {
+  nftMinBuyers: num('NFT_MIN_BUYERS', 3), tokenMinBuyers: num('TOKEN_MIN_BUYERS', 5),
+  whaleWei: wei(num('WHALE_ETH', 2)), minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
+  maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
+  watchTokens: env('WATCH_TOKENS', '1') !== '0', openseaKey: env('OPENSEA_API_KEY', ''),
+  explorer: 'https://explorer.inkonchain.com',
+  payTokens: { '0x4200000000000000000000000000000000000006': 'WETH' },
+};
+const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
+const chain = new Chain({ rpcUrls: env('RPC_URLS', 'https://rpc-gel.inkonchain.com').split(',').map(s => s.trim()), explorer: cfg.explorer });
+if (Number(await chain.rpc('eth_chainId', [])) !== 57073) { console.error('RPC adresi Ink ağına ait değil'); process.exit(1); }
+
+// Geçmiş blokları tarayıp ekrana yazar, Telegram'a bir şey göndermez: node bot.js --gecmis BAŞ SON
+if (process.argv[2] === '--gecmis') {
+  const [a, b] = process.argv.slice(3).map(Number);
+  if (!(a > 0 && b >= a)) { console.error('Kullanım: node bot.js --gecmis BAŞLANGIÇ_BLOĞU BİTİŞ_BLOĞU'); process.exit(1); }
+  const det = new Detector({ chain, cfg, state: newState(), log, onAlert: async al => {
+    const info = await enrich(chain, al.entity, cfg), m = render(al, info, cfg);
+    console.log(`\n--- blok ${al.buy.block} | resim: ${info.photo?.type ?? 'yok'}\n${m.text}\n${m.buttons.flat().map(x => `[${x.text}] ${x.url}`).join('\n')}\n`);
+  } });
+  for (let f = a; f <= b; f += 500) await det.process(f, Math.min(b, f + 499));
+  process.exit(0);
+}
+
+const token = env('BOT_TOKEN');
+if (!token) { console.error('BOT_TOKEN boş. .env dosyasına BotFather tokenını yaz.'); process.exit(1); }
+const file = here('state.json');
+const state = existsSync(file) ? { ...newState(), ...JSON.parse(readFileSync(file, 'utf8')) } : newState();
+const save = () => { writeFileSync(file + '.tmp', JSON.stringify(state)); renameSync(file + '.tmp', file); };
+const tg = new Telegram(token);
+if (typeof state.watchTokens === 'boolean') cfg.watchTokens = state.watchTokens;
+const owner = () => env('CHAT_ID') ?? state.owner;
+let lastOk = Date.now();
+
+const det = new Detector({ chain, cfg, state, log, onAlert: a => { state.outbox.push(a); } });
+
+async function scanLoop() {
+  for (;;) {
+    try {
+      const head = await chain.head();
+      if (!state.lastBlock) state.lastBlock = head - 60;
+      if (head - state.lastBlock > 3600) { log('uzun süre kapalı kalmış, son 1 saatten devam'); state.lastBlock = head - 3600; }
+      while (state.lastBlock < head) {
+        const to = Math.min(head, state.lastBlock + 200);
+        await det.process(state.lastBlock + 1, to);
+        save();
+      }
+      lastOk = Date.now();
+    } catch (e) { log('tarama hatası, tekrar denenecek:', e.message); await sleep(5000); }
+    await sleep(2500);
+  }
+}
+
+async function sendLoop() {
+  for (;;) {
+    const a = owner() && state.outbox[0];
+    if (!a) { await sleep(500); continue; }
+    try {
+      const info = await enrich(chain, a.entity, cfg);
+      await tg.send(owner(), { ...render(a, info, cfg), photo: info.photo });
+      log('bildirim:', a.entity.name, a.reasons.join('+'));
+    } catch (e) {
+      log('gönderilemedi:', e.message);
+      if (e.status !== 400) { await sleep(10000); continue; }
+    }
+    state.outbox.shift(); save();
+  }
+}
+
+async function inspect(addr) {
+  addr = addr.toLowerCase();
+  const nft = decodeAddr(await chain.call(addr, SEL.baseERC20)) || await chain.call(addr, '0x01ffc9a780ac58cd' + '0'.repeat(56)).then(r => r && BigInt(r || 0) === 1n)
+    || await chain.call(addr, '0x01ffc9a7d9b67a26' + '0'.repeat(56)).then(r => r && BigInt(r || 0) === 1n);
+  const tmp = new Detector({ chain, cfg, state: newState() });
+  const e = await tmp.discover(addr, nft ? 'nft' : 'token', 0, { force: true });
+  if (e.nft) e.nftId = '1';
+  const info = await enrich(chain, e, cfg);
+  return { ...render({ entity: e, reasons: ['manual'] }, info, cfg), photo: info.photo };
+}
+
+const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
+
+Yeni çıkan NFT ve tokenlarda şunlar olunca haber veririm:
+👑 kurucu ücretli alım yapınca
+🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
+🔥 ${cfg.nftMinBuyers} farklı kişi NFT (düz tokenda ${cfg.tokenMinBuyers} kişi) alınca
+
+/durum - çalışıyor muyum?
+/tokenkapat - yalnız NFT ve Token + NFT bildir
+/tokenac - düz tokenları da bildir
+/kontrol 0x... - bir kontratın özetini getir`;
+
+async function commandLoop() {
+  let offset = 0;
+  for (;;) {
+    try {
+      for (const u of await tg.api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 40000)) {
+        offset = u.update_id + 1;
+        const m = u.message, id = m?.chat.id, [cmd, arg] = (m?.text ?? '').trim().split(/\s+/);
+        if (!m) continue;
+        if (!owner() && cmd === '/start' && m.chat.type === 'private') { state.owner = id; save(); log('sahip kaydedildi:', id); }
+        if (String(id) !== String(owner())) continue;
+        try {
+          if (cmd === '/durum') {
+            const es = Object.values(state.entities), ago = Math.round((Date.now() - lastOk) / 1000);
+            await tg.send(id, { text: `${ago < 120 ? '✅ Çalışıyorum' : '⚠️ Ink ağına ulaşmakta zorlanıyorum'}\nSon başarılı tarama: ${ago} sn önce\nSon blok: ${state.lastBlock}\nİzlenen yeni proje: ${es.filter(e => !e.done).length}` });
+          } else if (cmd === '/tokenac' || cmd === '/tokenkapat') {
+            state.watchTokens = cfg.watchTokens = cmd === '/tokenac'; save();
+            await tg.send(id, { text: cfg.watchTokens ? '✅ NFT\'si olmayan tokenlar da bildirilecek.' : '🔕 Artık yalnız NFT ve Token + NFT projeleri bildirilecek.' });
+          } else if (cmd === '/kontrol') {
+            if (!/^0x[0-9a-f]{40}$/i.test(arg ?? '')) await tg.send(id, { text: 'Şöyle yaz: /kontrol 0xKontratAdresi' });
+            else await tg.send(id, await inspect(arg));
+          } else await tg.send(id, { text: HELP });
+        } catch (e) { log('komut hatası:', e.message); await tg.send(id, { text: 'Olmadı: ' + esc(e.message) }).catch(() => {}); }
+      }
+    } catch (e) { log(e.message); if (e.status === 401 || e.status === 404) { console.error('BOT_TOKEN geçersiz.'); process.exit(1); } await sleep(5000); }
+  }
+}
+
+log('bot başladı.', owner() ? '' : 'Telegramda botuna /start yaz.');
+await Promise.all([scanLoop(), sendLoop(), commandLoop()]);

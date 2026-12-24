@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Detector, newState } from '../detector.js';
+import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
+import { render, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { Telegram } from '../telegram.js';
+
+const A = c => '0x' + c.repeat(40), pad = a => '0x' + a.slice(2).padStart(64, '0'), n = x => '0x' + BigInt(x).toString(16);
+const Z = '0x' + '0'.repeat(40), NFT = A('a'), TOK = A('b'), POOL = A('c'), DEV = A('d');
+const cfg = { nftMinBuyers: 3, tokenMinBuyers: 5, whaleWei: 2n * 10n ** 18n, minPaymentWei: 3n * 10n ** 14n, maxAgeHours: 72,
+  maxHolders: 200, maxEarlyBuyers: 40, watchTokens: true, payTokens: { [A('e')]: 'WETH' }, explorer: 'https://explorer.inkonchain.com' };
+const nft = (tx, to, id = 1, from = Z) => ({ address: NFT, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to), pad(n(id))], data: '0x' });
+const erc = (tx, from, to, address = TOK) => ({ address, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to)], data: pad(n(10n ** 18n)) });
+
+function setup({ logs, txs, balances = {}, calls = {}, old = [], receipts = {}, holders = 0, creator = A('f'), conf = {} }) {
+  const alerts = [];
+  const chain = {
+    logs: async (f, _t, q) => f < 1e6 ? Array.from({ length: holders }, (_, i) => nft('0xold', pad(n(i + 1)).replace('0x' + '0'.repeat(24), '0x'))) : logs.filter(l => (!q.address || q.address.includes(l.address)) && [].concat(q.topics[0]).includes(l.topics[0])
+      && (!q.topics[1] || q.topics[1] === l.topics[1])),
+    rpc: async (m, [a]) => { assert.equal(m, 'eth_getCode'); return old.includes(a) ? '0x60' : '0x'; },
+    call: async (a, d) => calls[a + d] ?? null, balance: async a => balances[a] ?? 0n,
+    tx: async h => ({ hash: h, to: POOL, input: '0x', value: n(10n ** 16n), ...txs[h] }), receipt: async h => ({ logs: receipts[h] ?? [] }),
+    explore: async () => null, creation: async () => ({ block: holders ? 1e6 - 10 : 1e6, tx: '0xcreate', from: creator }),
+  };
+  const det = new Detector({ chain, cfg: { ...cfg, ...conf }, state: newState(), onAlert: a => { alerts.push(a); } });
+  return { det, alerts, run: () => det.process(1e6, 1e6) };
+}
+const buyers = k => Array.from({ length: k }, (_, i) => A(String(i + 1)));
+const mints = k => ({ logs: buyers(k).map((b, i) => nft('0x' + i, b, i + 1)), txs: Object.fromEntries(buyers(k).map((b, i) => ['0x' + i, { from: b }])) });
+
+test('üçüncü farklı ücretli alıcıda tek bildirim', async () => {
+  const s = setup(mints(4)); await s.run();
+  assert.deepEqual(s.alerts.map(a => [a.reasons, a.entity.buyers.length]), [[['buyers'], 3]]);
+});
+test('iki alıcı, ücretsiz mint, eski ve kalabalık proje bildirilmez', async () => {
+  for (const o of [mints(2), { ...mints(4), old: [NFT] }, { ...mints(4), holders: 999 }]) { const s = setup(o); await s.run(); assert.equal(s.alerts.length, 0); }
+  const m = mints(4); for (const t of Object.values(m.txs)) t.value = '0x0';
+  const s = setup(m); await s.run(); assert.equal(s.alerts.length, 0);
+});
+test('kurucu ve balina ilk alımda bildirilir', async () => {
+  const s = setup({ logs: [nft('0x1', DEV)], txs: { '0x1': { from: DEV } }, calls: { [NFT + SEL.owner]: pad(DEV) } });
+  await s.run(); assert.deepEqual(s.alerts[0].reasons, ['founder']);
+  const c = setup({ ...mints(1), creator: A('1') });
+  await c.run(); assert.deepEqual(c.alerts[0].reasons, ['founder']);
+  const w = setup({ ...mints(1), balances: { [A('1')]: 5n * 10n ** 18n } });
+  await w.run(); assert.deepEqual(w.alerts[0].reasons, ['whale']);
+});
+test('Primordia tipi: havuzdan token alımı + NFT tek proje, satış sayılmaz', async () => {
+  const b = buyers(3), txs = { '0xdep': { from: DEV, to: null }, '0xs': { from: A('9') } };
+  const logs = [erc('0xdep', Z, POOL), erc('0xs', A('9'), POOL)];
+  b.forEach((x, i) => { txs['0x' + i] = { from: x }; logs.push(erc('0x' + i, POOL, x), nft('0x' + i, x, i + 1)); });
+  const s = setup({ logs, txs, calls: { [NFT + SEL.baseERC20]: pad(TOK), [TOK + SEL.mirrorERC721]: pad(NFT) } });
+  await s.run();
+  assert.equal(s.alerts.length, 1);
+  const { entity: e } = s.alerts[0];
+  assert.deepEqual([e.nft, e.token, e.buyers.length, e.buys], [NFT, TOK, 3, 3]);
+});
+test('tek taraflı eş iddiası kabul edilmez', async () => {
+  const s = setup({ ...mints(3), calls: { [NFT + SEL.baseERC20]: pad(TOK) } }); await s.run();
+  assert.equal(s.alerts[0].entity.token, null);
+});
+test('WETH ile ödeme sayılır, düz tokenlar kapatılabilir', async () => {
+  const m = mints(3), receipts = {};
+  for (const [h, t] of Object.entries(m.txs)) { t.value = '0x0'; receipts[h] = [erc(h, t.from, POOL, A('e'))]; }
+  const s = setup({ ...m, receipts }); await s.run(); assert.equal(s.alerts[0].buy.paidWith, 'WETH');
+  const logs = buyers(6).map((b, i) => erc('0x' + i, Z, b));
+  for (const [watchTokens, count] of [[true, 1], [false, 0]]) { const t = setup({ logs, txs: mints(6).txs, conf: { watchTokens } }); await t.run(); assert.equal(t.alerts.length, count); }
+});
+test('mesaj: zararlı isim temizlenir, başlık sınırına sığar, linkler doğru', () => {
+  const entity = { nft: NFT, token: TOK, nftId: '7', name: '<b>&'.repeat(40), symbol: 'X'.repeat(50), buyers: buyers(3) };
+  const buy = { buyer: DEV, paid: (10n ** 17n).toString(), paidWith: 'ETH', nftCount: 2, tx: '0x1', balance: (5n * 10n ** 18n).toString() };
+  const m = render({ entity, buy, reasons: ['founder', 'whale', 'buyers'] }, { site: 'https://' + 'a'.repeat(60) + '.ink/', opensea: `https://opensea.io/item/ink/${NFT}/7` }, cfg);
+  assert.ok(!m.text.includes('<b><b>'));
+  assert.ok(m.text.replace(/<[^>]+>/g, '').replace(/&\w+;/g, '&').length <= 1024);
+  assert.ok(m.buttons.flat().some(b => b.url.includes('opensea.io')) && m.text.includes('0.05'));
+});
+test('zincir üstü SVG fotoğrafa çevrilir, iç ağ adresleri reddedilir', async () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>';
+  const p = await toPhoto(await safeGet('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')));
+  assert.equal(p.body.subarray(1, 4).toString(), 'PNG');
+  for (const u of ['http://example.com', 'https://127.0.0.1/', 'https://[::1]/', 'https://localhost/', 'file:///etc/passwd']) await assert.rejects(safeGet(u), u);
+});
+test('kaynak kodundan site ve X bulunur', () => {
+  assert.deepEqual(linksFromSource('// https://github.com/a/b\n// https://primordia.ink/\n// https://x.com/primordia.'), { site: 'https://primordia.ink/', x: 'https://x.com/primordia' });
+  assert.equal(decodeString('0x' + Buffer.from('AB').toString('hex').padEnd(64, '0')), 'AB');
+});
+test('Telegram resmi reddederse yazılı gönderilir', async () => {
+  const seen = [];
+  const tg = new Telegram('t', async u => { const m = u.split('/').pop(); seen.push(m); return Response.json(m === 'sendPhoto' ? { ok: false } : { ok: true, result: 1 }, { status: m === 'sendPhoto' ? 400 : 200 }); });
+  await tg.send(1, { text: 'x', photo: { type: 'image/png', body: Buffer.from('x') } });
+  assert.deepEqual(seen, ['sendPhoto', 'sendMessage']);
+});

@@ -1,0 +1,35 @@
+import { sleep } from './chain.js';
+
+export class Telegram {
+  constructor(token, fetchFn = fetch) { Object.assign(this, { token, fetchFn }); }
+
+  async api(method, body, timeout = 30000) {
+    for (let i = 0; ; i++) {
+      let r;
+      try {
+        r = await this.fetchFn(`https://api.telegram.org/bot${this.token}/${method}`, {
+          method: 'POST', signal: AbortSignal.timeout(timeout),
+          ...(body instanceof FormData ? { body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+        });
+      } catch (e) { throw new Error(`Telegram bağlantı hatası (${method}): ${e.name}`); } // adreste token var, yazdırma
+      const j = await r.json().catch(() => ({}));
+      if (j.ok) return j.result;
+      if (r.status === 429 && i < 4) { await sleep(((j.parameters?.retry_after ?? 3) + 1) * 1000); continue; }
+      throw Object.assign(new Error(`Telegram ${method}: ${j.description ?? r.status}`), { status: r.status });
+    }
+  }
+
+  async send(chat, { text, buttons, photo }) {
+    const markup = buttons?.length ? { inline_keyboard: buttons } : undefined;
+    if (photo) {
+      const f = new FormData();
+      const gif = photo.type === 'image/gif';
+      f.set('chat_id', String(chat)); f.set('caption', text); f.set('parse_mode', 'HTML');
+      if (markup) f.set('reply_markup', JSON.stringify(markup));
+      f.set(gif ? 'animation' : 'photo', new Blob([photo.body], { type: photo.type }), 'gorsel.' + photo.type.split('/')[1]);
+      try { return await this.api(gif ? 'sendAnimation' : 'sendPhoto', f); }
+      catch (e) { if (e.status !== 400) throw e; } // resmi beğenmedi: yazılı gönder
+    }
+    return this.api('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup: markup, link_preview_options: { is_disabled: true } });
+  }
+}

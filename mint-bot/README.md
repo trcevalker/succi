@@ -1,0 +1,50 @@
+# Ink erken alım botu
+
+Ink ağında yeni çıkan NFT, token ve Token + NFT (Primordia gibi) projelerdeki ilk **ücretli** alımları
+Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adına alım yapmaz.
+
+## Ne zaman haber verir?
+
+- 👑 Kurucu cüzdan ücretli alım yapınca
+- 🐋 Ink'te en az 2 ETH bakiyesi olan biri alınca
+- 🔥 3 farklı kişi NFT (düz tokenda 5 kişi) alınca
+
+Her sebep proje başına bir kez bildirilir. 72 saatten eski veya kalabalık projeler "early" sayılmaz.
+
+## Kurulum
+
+1. Telegram'da mavi tikli **@BotFather**'a `/newbot` yaz, isim ver, verdiği token'ı kopyala.
+2. https://nodejs.org adresinden Node.js LTS sürümünü kur.
+3. Bu `mint-bot` klasöründe `.env.example` dosyasının bir kopyasını `.env` adıyla oluştur ve
+   `BOT_TOKEN=` satırının sonuna token'ı yapıştır. Bu dosyayı kimseye gönderme.
+4. Klasörde terminal açıp sırayla çalıştır:
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+5. Telegram'da kendi botuna hemen `/start` yaz. İlk yazan kişi botun sahibi olur, bot başkasına cevap vermez.
+
+Terminal veya bilgisayar kapanınca bot da durur. 7/24 çalışması için bir sunucu (VPS) gerekir.
+
+## Komutlar
+
+`/durum` · `/tokenkapat` (yalnız NFT ve Token + NFT) · `/tokenac` · `/kontrol 0xKontratAdresi`
+
+## Ayarlar
+
+Sınırlar `.env` dosyasında değiştirilir; sonra botu yeniden başlat. `OPENSEA_API_KEY` isteğe bağlıdır,
+eklenirse koleksiyon linki, site ve X hesabı daha sık bulunur.
+
+## Bilinen sınırlar
+
+- Yalnız ETH ve WETH ile ödenen alımlar sayılır; USDC gibi ödemeler ve akıllı cüzdan (ERC-4337) alımları kaçabilir.
+- Site ve X linki ancak proje bunları kontratında veya OpenSea'de yayınladıysa bulunur.
+- Yeni projenin OpenSea sayfası birkaç dakika geç açılabilir.
+- Bildirim güvenlik onayı değildir. Yeni projelerde sahte site ve dolandırıcılık çok olur; ayrı, az bakiyeli bir cüzdan kullan.
+
+Geliştirici: `npm test`; geçmiş blokları denemek için `node bot.js --gecmis BAŞ SON`.
