@@ -29,13 +29,14 @@ main() {
 
   echo "3/4 Ayarlar..."
   if [ ! -f "$dir/.env" ]; then
-    # Token önceden BOT_TOKEN ile verildiyse sormadan kurar (sunucu oluştururken init script için).
-    token=$(printf %s "${BOT_TOKEN:-}" | tr -d '[:space:]')
-    while ! [[ $token =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]]; do
-      [ -z "$token" ] || echo "Bu bir token'a benzemiyor."
-      [ -z "${BOT_TOKEN:-}" ] || { echo "BOT_TOKEN hatalı."; exit 1; }
-      read -rsp "BotFather token'ını yapıştır ve Enter'a bas (ekranda görünmez): " token </dev/tty; echo
+    # Token önceden BOT_TOKEN ile verildiyse sormadan kurar. Fazladan metin yapıştırılsa da token içinden ayıklanır.
+    local re='[0-9]{6,}:[A-Za-z0-9_-]{30,}' line=${BOT_TOKEN:-}
+    until [[ $line =~ $re ]]; do
+      [ -z "${BOT_TOKEN:-}" ] || { echo "BOT_TOKEN hatali."; exit 1; }
+      [ -z "$line" ] || echo "Gelen ${#line} karakterde token yok (ornek: 1234567890:AAH...)."
+      read -rsp "BotFather token'ini yapistir, Enter'a bas (gorunmez): " line </dev/tty; echo
     done
+    token=${BASH_REMATCH[0]}
     (umask 077; sed "s/^BOT_TOKEN=.*/BOT_TOKEN=$token/" "$dir/.env.example" > "$dir/.env")
   fi
   id inkbot >/dev/null 2>&1 || useradd --system --home-dir "$dir" --shell /usr/sbin/nologin inkbot
