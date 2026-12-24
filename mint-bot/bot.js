@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Chain, sleep, SEL, decodeAddr } from './chain.js';
 import { Detector, newState } from './detector.js';
-import { enrich, render, esc, eth } from './info.js';
+import { enrich, render, esc, eth, market } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -14,11 +14,18 @@ const num = (k, d) => {
   return n;
 };
 const wei = n => BigInt(Math.round(n * 1e9)) * 10n ** 9n;
+let ethPrice = { at: 0, usd: 0 };
+async function ethUsd() {
+  if (Date.now() - ethPrice.at > 6e5) { const m = await market('0x4200000000000000000000000000000000000006'); if (m?.price) ethPrice = { at: Date.now(), usd: m.price }; }
+  return ethPrice.usd;
+}
 const cfg = {
   nftMinBuyers: num('NFT_MIN_BUYERS', 3), tokenMinBuyers: num('TOKEN_MIN_BUYERS', 5),
   whaleWei: wei(num('WHALE_ETH', 2)), minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
+  trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 3),
+  bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
     '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },
@@ -46,6 +53,7 @@ const state = existsSync(file) ? { ...newState(), ...JSON.parse(readFileSync(fil
 const save = () => { writeFileSync(file + '.tmp', JSON.stringify(state)); renameSync(file + '.tmp', file); };
 const tg = new Telegram(token);
 if (typeof state.watchTokens === 'boolean') cfg.watchTokens = state.watchTokens;
+if (state.maxMcapUsd) cfg.maxMcapUsd = state.maxMcapUsd;
 const owner = () => env('CHAT_ID') ?? state.owner;
 let lastOk = Date.now();
 
@@ -97,7 +105,8 @@ async function inspect(addr) {
 
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
-⭐ Takip listendeki bir cüzdan token veya NFT alınca, ya da yeni kontrat çıkarınca haber veririm.
+🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi ${cfg.bigMinWallets} büyük cüzdan alınca
+⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
@@ -107,6 +116,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar
 /takipliste - takip ettiklerin
+/limit 50 - en fazla piyasa değeri (bin dolar)
 
 /durum - çalışıyor muyum?
 /tokenac - sıradan tokenları da bildir (çok bildirim gelir)
@@ -135,14 +145,19 @@ async function commandLoop() {
             if (!/^0x[0-9a-f]{40}$/.test(a) || (cmd === '/takip' && !name)) await tg.send(id, { text: cmd === '/takip' ? 'Şöyle yaz: /takip 0xCüzdanAdresi İsim' : 'Şöyle yaz: /takipsil 0xCüzdanAdresi' });
             else if (cmd === '/takip') {
               if (!state.watch[a] && Object.keys(state.watch).length >= 200) throw new Error('en fazla 200 cüzdan takip edilebilir');
-              state.watch[a] = name; save();
+              state.watch[a] = name; delete state.unwatch[a]; save();
               const [bal, count] = await Promise.all([chain.balance(a), chain.rpc('eth_getTransactionCount', [a, 'latest'])]);
               await tg.send(id, { text: `⭐ Takipte: ${esc(name)}\nInk bakiyesi: ${eth(bal)} ETH\nInk işlem sayısı: ${Number(count)}${Number(count) ? '' : '\n⚠️ Bu cüzdan Ink ağını hiç kullanmamış, adresi kontrol et.'}` });
-            } else { const had = state.watch[a]; delete state.watch[a]; save(); await tg.send(id, { text: had ? `Takipten çıktı: ${esc(had)}` : 'Bu adres listede yok.' }); }
+            } else { const had = state.watch[a] ?? (state.unwatch[a] ? null : cfg.bigWallets[a]); delete state.watch[a]; if (cfg.bigWallets[a]) state.unwatch[a] = 1; save(); await tg.send(id, { text: had ? `Takipten çıktı: ${esc(had)}` : 'Bu adres listede yok.' }); }
           } else if (cmd === '/takipliste') {
             const lines = Object.entries(state.watch).map(([a, n]) => `⭐ ${esc(n)}\n<code>${a}</code>`);
+            await tg.send(id, { text: `🐳 Hazır büyük cüzdan: ${Object.keys(cfg.bigWallets).filter(a => !state.unwatch[a]).length}\n⭐ Senin eklediğin: ${lines.length}` });
             if (!lines.length) await tg.send(id, { text: 'Liste boş. Eklemek için: /takip 0xCüzdanAdresi İsim' });
             for (let i = 0; i < lines.length; i += 30) await tg.send(id, { text: lines.slice(i, i + 30).join('\n') });
+          } else if (cmd === '/limit') {
+            const k = Number(arg);
+            if (!(k >= 1 && k <= 100000)) await tg.send(id, { text: `Şu anki sınır: ${cfg.maxMcapUsd / 1000}K dolar. Değiştirmek için örnek: /limit 50` });
+            else { state.maxMcapUsd = cfg.maxMcapUsd = k * 1000; save(); await tg.send(id, { text: `✅ Piyasa değeri ${k}K doları geçen tokenlar bildirilmeyecek.` }); }
           } else if (cmd === '/kontrol') {
             if (!/^0x[0-9a-f]{40}$/i.test(arg ?? '')) await tg.send(id, { text: 'Şöyle yaz: /kontrol 0xKontratAdresi' });
             else await tg.send(id, await inspect(arg));

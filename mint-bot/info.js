@@ -68,7 +68,8 @@ export async function enrich(chain, e, cfg) {
       return r.ok ? await r.json() : null;
     } catch { return null; }
   };
-  const [tokenUri, contractUri, srcs, tok, os] = await Promise.all([
+  const [mk, tokenUri, contractUri, srcs, tok, os] = await Promise.all([
+    e.token ? market(e.token) : null,
     e.nft && idHex ? get(e.nft, (e.erc1155 ? SEL.uri : SEL.tokenURI) + idHex) : '',
     get(main, SEL.contractURI),
     Promise.all([e.nft, e.token].filter(Boolean).map(a => chain.explore(`smart-contracts/${a}`))),
@@ -80,11 +81,13 @@ export async function enrich(chain, e, cfg) {
     os?.collection ? osGet(`collections/${encodeURIComponent(os.collection)}`) : null,
   ]);
   const src = linksFromSource(srcs.map(s => [s?.source_code, ...(s?.additional_sources ?? []).map(x => x.source_code)].join('\n')).join('\n'));
-  out.site = [col?.project_url, cmeta?.external_link, cmeta?.external_url, meta?.external_url, src.site].map(httpUrl).find(Boolean) ?? null;
-  out.x = src.x ?? (col?.twitter_username ? httpUrl(`https://x.com/${encodeURIComponent(col.twitter_username)}`) : null);
+  out.market = mk;
+  out.site = [mk?.site, col?.project_url, cmeta?.external_link, cmeta?.external_url, meta?.external_url, src.site].map(httpUrl).find(Boolean) ?? null;
+  out.x = mk?.x ?? src.x ?? (col?.twitter_username ? httpUrl(`https://x.com/${encodeURIComponent(col.twitter_username)}`) : null);
   if (os?.collection) { out.opensea = `https://opensea.io/collection/${encodeURIComponent(os.collection)}`; out.slug = true; }
+  else if (mk?.opensea) out.opensea = mk.opensea;
   else if (e.nft) out.opensea = e.nftId != null ? `https://opensea.io/item/ink/${e.nft}/${e.nftId}` : `https://opensea.io/assets/ink/${e.nft}`;
-  for (const u of [meta?.image, meta?.image_data, meta?.image_url, cmeta?.image, col?.image_url, tok?.icon_url]) {
+  for (const u of [meta?.image, meta?.image_data, meta?.image_url, cmeta?.image, mk?.image, col?.image_url, tok?.icon_url]) {
     if (typeof u !== 'string' || !u) continue;
     try { out.photo = await toPhoto(u.trimStart().startsWith('<svg') ? { type: 'image/svg+xml', body: Buffer.from(u) } : await safeGet(u)); } catch { /* sıradaki */ }
     if (out.photo) break;
@@ -92,17 +95,34 @@ export async function enrich(chain, e, cfg) {
   return out;
 }
 
+// DexScreener: piyasa değeri, likidite, resim ve projenin linkleri. Veri yoksa null.
+export async function market(addr) {
+  try {
+    const r = await fetch(`https://api.dexscreener.com/tokens/v1/ink/${addr}`, { signal: AbortSignal.timeout(10000) });
+    const ps = (await r.json()).filter(p => p.baseToken?.address?.toLowerCase() === addr).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+    if (!ps.length) return null;
+    const p = ps[0], info = ps.find(x => x.info)?.info ?? {}, webs = (info.websites ?? []).map(w => httpUrl(w.url)).filter(Boolean);
+    const isOs = u => new URL(u).hostname === 'opensea.io';
+    return {
+      mcap: p.marketCap ?? p.fdv ?? null, liq: p.liquidity?.usd ?? null, created: Math.min(...ps.map(x => x.pairCreatedAt ?? Infinity)), price: Number(p.priceUsd),
+      site: webs.find(u => !isOs(u)) ?? null, opensea: webs.find(isOs) ?? null, image: httpUrl(info.imageUrl),
+      x: (info.socials ?? []).filter(x => x.type === 'twitter').map(x => httpUrl(x.url)).find(Boolean) ?? null,
+    };
+  } catch { return null; }
+}
+
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, n).join(''));
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-export function render({ entity: e, buy: b, reasons, who, wallet }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, market: mk }, info, cfg) {
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
     whale: `🐋 <b>Bakiyesi yüksek bir cüzdan aldı</b>${b?.balance ? ` (${eth(b.balance)} ETH)` : ''}`,
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
+    big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];
@@ -114,6 +134,10 @@ export function render({ entity: e, buy: b, reasons, who, wallet }, info, cfg) {
     L.push(`💰 Son alım: ${amount} ${b.paidWith}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
     L.push(`👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   }
+  for (const [a, label] of (big ?? []).slice(0, 5)) L.push(`• <a href="${ex}/address/${a}">${short(a)}</a> ${clean(label, 40)}`);
+  const m = info.market ?? mk, usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
+  if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
+  if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
   L.push('', '<b>Nereden alınır?</b>');
   if (info.site) L.push(`1. Site: ${esc(new URL(info.site).hostname)} (alttaki 🌐 butonu)`);
