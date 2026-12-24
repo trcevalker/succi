@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ubuntu/Debian sunucuya kurar ve 7/24 çalıştırır. Güncellemek için aynı komutu yeniden çalıştır.
 set -euo pipefail
+export HOME=${HOME:-/root} # sunucu ilk açılırken tanımlı olmayabilir
 main() {
   local dir=/opt/ink-mint-bot branch=${BRANCH:-claude/great-maxwell-m011ft} tmp arch file token
   [ "$(id -u)" = 0 ] || { echo "Root olarak çalıştır (sudo -i yazıp tekrar dene)."; exit 1; }
@@ -8,8 +9,8 @@ main() {
   tmp=$(mktemp -d); trap "rm -rf '$tmp'" EXIT
 
   echo "1/4 Gerekli programlar kuruluyor..."
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates xz-utils >/dev/null
+  apt-get -o DPkg::Lock::Timeout=300 update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -qq curl ca-certificates xz-utils >/dev/null
   case $(uname -m) in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; *) echo "Desteklenmeyen işlemci: $(uname -m)"; exit 1 ;; esac
   if [ ! -x /opt/ink-node/bin/node ]; then
     curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt -o "$tmp/sums"
@@ -28,10 +29,12 @@ main() {
 
   echo "3/4 Ayarlar..."
   if [ ! -f "$dir/.env" ]; then
-    while :; do
+    # Token önceden BOT_TOKEN ile verildiyse sormadan kurar (sunucu oluştururken init script için).
+    token=$(printf %s "${BOT_TOKEN:-}" | tr -d '[:space:]')
+    while ! [[ $token =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]]; do
+      [ -z "$token" ] || echo "Bu bir token'a benzemiyor."
+      [ -z "${BOT_TOKEN:-}" ] || { echo "BOT_TOKEN hatalı."; exit 1; }
       read -rsp "BotFather token'ını yapıştır ve Enter'a bas (ekranda görünmez): " token </dev/tty; echo
-      [[ $token =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] && break
-      echo "Bu bir token'a benzemiyor, tekrar dene."
     done
     (umask 077; sed "s/^BOT_TOKEN=.*/BOT_TOKEN=$token/" "$dir/.env.example" > "$dir/.env")
   fi
