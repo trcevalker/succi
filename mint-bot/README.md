@@ -8,7 +8,10 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 👑 Kurucu cüzdan ücretli alım yapınca
 - 🐋 Ink'te en az 2 ETH bakiyesi olan biri alınca
 - 🔥 3 farklı kişi NFT alınca
-- ⭐ Takip listendeki bir cüzdan herhangi bir token veya NFT alınca, ya da yeni kontrat çıkarınca
+- 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
+- ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca
+
+🐳 ve ⭐ alımlarında proje en fazla 7 günlük ve piyasa değeri 50 bin doların altında olmalı (`/limit` ile değişir).
 
 Sıradan tokenlar varsayılan olarak kapalıdır (`/tokenac` ile açılır, 5 farklı alıcı gerekir).
 
@@ -47,7 +50,7 @@ Aynı token'la botu iki yerde birden çalıştırma. Kayıtlar: `journalctl -u i
 
 ## Komutlar
 
-`/takip 0xCüzdan İsim` · `/takipsil 0xCüzdan` · `/takipliste` · `/durum` · `/tokenac` · `/tokenkapat` · `/kontrol 0xKontratAdresi`
+`/takip 0xCüzdan İsim` · `/takipsil 0xCüzdan` · `/takipliste` · `/limit 50` · `/durum` · `/tokenac` · `/tokenkapat` · `/kontrol 0xKontratAdresi`
 
 ## Ayarlar
 

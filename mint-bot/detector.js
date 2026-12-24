@@ -197,7 +197,11 @@ export class Detector {
       const person = s.watch[g.to], many = !hit.sent && hit.wallets.length >= this.cfg.bigMinWallets;
       if (!person && !many) continue;
       const market = await this.marketOf(hit.entity, buy);
-      if (market.mcap > this.cfg.maxMcapUsd) { this.log(`piyasa değeri yüksek, bildirilmedi: ${hit.entity.name}`); continue; }
+      if (market.mcap > this.cfg.maxMcapUsd) { // uçmuş: bir daha bakma
+        this.log(`piyasa değeri yüksek, bildirilmedi: ${hit.entity.name}`);
+        for (const a of [g.address, hit.entity.nft, hit.entity.token]) if (a) s.skip[a] = g.block;
+        continue;
+      }
       if (many) hit.sent = hit.wallets.length;
       await this.onAlert({
         entity: structuredClone(hit.entity), buy, market, reasons: [...(person ? ['tracked'] : []), ...(many ? ['big'] : [])],
