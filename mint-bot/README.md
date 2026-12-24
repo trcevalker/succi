@@ -7,7 +7,10 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 
 - 👑 Kurucu cüzdan ücretli alım yapınca
 - 🐋 Ink'te en az 2 ETH bakiyesi olan biri alınca
-- 🔥 3 farklı kişi NFT (düz tokenda 5 kişi) alınca
+- 🔥 3 farklı kişi NFT alınca
+- ⭐ Takip listendeki bir cüzdan herhangi bir token veya NFT alınca, ya da yeni kontrat çıkarınca
+
+Sıradan tokenlar varsayılan olarak kapalıdır (`/tokenac` ile açılır, 5 farklı alıcı gerekir).
 
 Her sebep proje başına bir kez bildirilir. 72 saatten eski veya kalabalık projeler "early" sayılmaz.
 
@@ -44,7 +47,7 @@ Aynı token'la botu iki yerde birden çalıştırma. Kayıtlar: `journalctl -u i
 
 ## Komutlar
 
-`/durum` · `/tokenkapat` (yalnız NFT ve Token + NFT) · `/tokenac` · `/kontrol 0xKontratAdresi`
+`/takip 0xCüzdan İsim` · `/takipsil 0xCüzdan` · `/takipliste` · `/durum` · `/tokenac` · `/tokenkapat` · `/kontrol 0xKontratAdresi`
 
 ## Ayarlar
 
@@ -53,7 +56,7 @@ eklenirse koleksiyon linki, site ve X hesabı daha sık bulunur.
 
 ## Bilinen sınırlar
 
-- Yalnız ETH ve WETH ile ödenen alımlar sayılır; USDC gibi ödemeler ve akıllı cüzdan (ERC-4337) alımları kaçabilir.
+- ETH, WETH, USDC ve USDT0 ile ödenen alımlar sayılır; akıllı cüzdan (ERC-4337) alımları kaçabilir.
 - Site ve X linki ancak proje bunları kontratında veya OpenSea'de yayınladıysa bulunur.
 - Yeni projenin OpenSea sayfası birkaç dakika geç açılabilir.
 - Bildirim güvenlik onayı değildir. Yeni projelerde sahte site ve dolandırıcılık çok olur; ayrı, az bakiyeli bir cüzdan kullan.

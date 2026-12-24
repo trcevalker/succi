@@ -97,12 +97,13 @@ const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').tri
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-export function render({ entity: e, buy: b, reasons }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet }, info, cfg) {
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
     whale: `🐋 <b>Bakiyesi yüksek bir cüzdan aldı</b>${b?.balance ? ` (${eth(b.balance)} ETH)` : ''}`,
-    buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, manual: '🔎 İstediğin kontratın özeti',
+    buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
+    dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
@@ -113,9 +114,10 @@ export function render({ entity: e, buy: b, reasons }, info, cfg) {
     L.push(`💰 Son alım: ${amount} ${b.paidWith}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
     L.push(`👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   }
+  if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
   L.push('', '<b>Nereden alınır?</b>');
   if (info.site) L.push(`1. Site: ${esc(new URL(info.site).hostname)} (alttaki 🌐 butonu)`);
-  else L.push('1. Site bulunamadı. 𝕏 butonuyla ara, 🧾 Örnek alım butonunda alıcının ne yaptığına bak');
+  else L.push('1. Site bulunamadı. 𝕏 butonuyla ara' + (b || e.lastTx ? ', 🧾 Örnek alım butonunda alıcının ne yaptığına bak' : ''));
   if (e.nft) L.push('2. OpenSea butonundan koleksiyona bak');
   if (e.token) L.push(`${e.nft ? 3 : 2}. Token için DexScreener butonu`);
   if (e.nft) L.push('', `NFT: <code>${e.nft}</code>`);

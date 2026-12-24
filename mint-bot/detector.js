@@ -4,7 +4,7 @@ import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40);
 
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [] });
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, seen: {} });
 
 export function parseLog(l) {
   const base = { address: l.address.toLowerCase(), tx: l.transactionHash, block: Number(l.blockNumber) };
@@ -73,6 +73,7 @@ export class Detector {
     return {
       name: decodeString(name), symbol: decodeString(symbol), creationTx: born?.tx ?? null,
       founders: [...new Set([decodeAddr(owner), born?.from].filter(Boolean))],
+      deployer: born?.from ?? null,
       partner: decodeAddr(base) ?? decodeAddr(mirror),
       holders: born && born.block < block ? await this.holdersBefore(addr, born.block, block - 1) : 0,
     };
@@ -105,6 +106,8 @@ export class Detector {
       firstBlock: block, buyers: [], buys: 0, lastTx: null, fired: [], done: !force && d.holders > this.cfg.maxHolders,
     };
     e[kind] = addr;
+    // Yalnız kontratı gerçekten kuran cüzdana bakılır; owner() herkesin adresini gösterebilir.
+    const dev = !force && this.state.watch[d.deployer];
     s.entities[addr] = e; s.index[addr] = addr;
     // Karşılıklı doğrulanmayan eşleşme sahte olabilir: bir kontrat başkasının tokenını "eşim" diye gösterebilir.
     const other = kind === 'nft' ? 'token' : 'nft';
@@ -112,6 +115,7 @@ export class Detector {
       const back = decodeAddr(await this.chain.call(d.partner, kind === 'nft' ? SEL.mirrorERC721 : SEL.baseERC20));
       if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
     }
+    if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
     this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
     return e;
   }
@@ -146,7 +150,59 @@ export class Detector {
       const buy = await this.evaluate(e, g);
       if (buy) await this.record(e, buy);
     }
+    await this.scanWallets(from, to);
     this.state.lastBlock = to;
+  }
+
+  // Takip listesindeki cüzdanların, yaşı ne olursa olsun, her token/NFT alımı.
+  async scanWallets(from, to) {
+    const s = this.state, wallets = Object.keys(s.watch);
+    const logs = [];
+    for (let i = 0; i < wallets.length; i += 100) {
+      const w = wallets.slice(i, i + 100).map(a => '0x' + a.slice(2).padStart(64, '0'));
+      logs.push(...await this.chain.logs(from, to, { topics: [TRANSFER, null, w] }),
+        ...await this.chain.logs(from, to, { topics: [[SINGLE, BATCH], null, null, w] }));
+    }
+    const groups = new Map();
+    for (const p of logs.map(parseLog)) {
+      if (!p || this.cfg.payTokens[p.address]) continue;
+      const key = `${p.to}:${p.address}`;
+      if (!s.seen[key] && !groups.has(key + p.tx)) groups.set(key + p.tx, { ...p, key });
+    }
+    for (const g of [...groups.values()].sort((a, b) => a.block - b.block || a.kind.localeCompare(b.kind))) {
+      if (s.seen[g.key]) continue;
+      const buy = await this.walletBuy(g);
+      if (!buy) continue;
+      s.seen[g.key] = g.block;
+      if (await this.isReceipt(g.address, g.kind)) continue;
+      const tmp = new Detector({ chain: this.chain, cfg: this.cfg, state: newState() });
+      const entity = await tmp.discover(g.address, g.kind, g.block, { force: true });
+      for (const a of [entity.nft, entity.token]) if (a) s.seen[`${g.to}:${a}`] = g.block; // ikilinin öbür yarısı ayrıca bildirilmesin
+      if (buy.nftId !== null) Object.assign(entity, { nftId: buy.nftId, erc1155: buy.erc1155 });
+      await this.onAlert({ entity: structuredClone(entity), buy, reasons: ['tracked'], who: s.watch[g.to], wallet: g.to });
+    }
+  }
+
+  // Likidite, kasa ve borç protokolü makbuzları alım değildir.
+  async isReceipt(addr, kind) {
+    const sels = kind === 'nft' ? [SEL.factory, SEL.poolManager] : [SEL.token0, SEL.asset, SEL.underlying];
+    return (await Promise.all(sels.map(x => this.chain.call(addr, x)))).some(decodeAddr);
+  }
+
+  async walletBuy(g) {
+    const [tx, rc] = await Promise.all([this.chain.tx(g.tx), this.chain.receipt(g.tx)]);
+    const moves = (rc?.logs ?? []).map(parseLog).filter(Boolean), out = moves.filter(l => l.from === g.to && l.amount > 0n);
+    if (!tx?.to || out.some(l => l.address === g.address)) return null;
+    const own = tx.from.toLowerCase() === g.to ? BigInt(tx.value) : 0n;
+    const pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]);
+    if (own < this.cfg.minPaymentWei && !pay) return null; // hediye, airdrop veya spam
+    const paidWith = own >= this.cfg.minPaymentWei ? 'ETH' : this.cfg.payTokens[pay.address];
+    const wei = paidWith === 'ETH' ? own : out.filter(l => l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
+    const nfts = moves.filter(l => l.kind === 'nft' && l.address === g.address && l.to === g.to);
+    return {
+      tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
+      nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
+    };
   }
 
   async evaluate(e, g) {

@@ -18,9 +18,10 @@ const cfg = {
   nftMinBuyers: num('NFT_MIN_BUYERS', 3), tokenMinBuyers: num('TOKEN_MIN_BUYERS', 5),
   whaleWei: wei(num('WHALE_ETH', 2)), minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
-  watchTokens: env('WATCH_TOKENS', '1') !== '0', openseaKey: env('OPENSEA_API_KEY', ''),
+  watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   explorer: 'https://explorer.inkonchain.com',
-  payTokens: { '0x4200000000000000000000000000000000000006': 'WETH' },
+  payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
+    '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },
 };
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 const chain = new Chain({ rpcUrls: env('RPC_URLS', 'https://rpc-gel.inkonchain.com').split(',').map(s => s.trim()), explorer: cfg.explorer });
@@ -96,14 +97,20 @@ async function inspect(addr) {
 
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
-Yeni çıkan NFT ve tokenlarda şunlar olunca haber veririm:
+⭐ Takip listendeki bir cüzdan token veya NFT alınca, ya da yeni kontrat çıkarınca haber veririm.
+
+Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
-🔥 ${cfg.nftMinBuyers} farklı kişi NFT (düz tokenda ${cfg.tokenMinBuyers} kişi) alınca
+🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
+
+/takip 0x... İsim - cüzdanı takip et
+/takipsil 0x... - takipten çıkar
+/takipliste - takip ettiklerin
 
 /durum - çalışıyor muyum?
-/tokenkapat - yalnız NFT ve Token + NFT bildir
-/tokenac - düz tokenları da bildir
+/tokenac - sıradan tokenları da bildir (çok bildirim gelir)
+/tokenkapat - onları kapat
 /kontrol 0x... - bir kontratın özetini getir`;
 
 async function commandLoop() {
@@ -112,17 +119,30 @@ async function commandLoop() {
     try {
       for (const u of await tg.api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 40000)) {
         offset = u.update_id + 1;
-        const m = u.message, id = m?.chat.id, [cmd, arg] = (m?.text ?? '').trim().split(/\s+/);
+        const m = u.message, id = m?.chat.id, [cmd, arg, ...rest] = (m?.text ?? '').trim().split(/\s+/);
         if (!m) continue;
         if (!owner() && cmd === '/start' && m.chat.type === 'private') { state.owner = id; save(); log('sahip kaydedildi:', id); }
         if (String(id) !== String(owner())) continue;
         try {
           if (cmd === '/durum') {
             const es = Object.values(state.entities), ago = Math.round((Date.now() - lastOk) / 1000);
-            await tg.send(id, { text: `${ago < 120 ? '✅ Çalışıyorum' : '⚠️ Ink ağına ulaşmakta zorlanıyorum'}\nSon başarılı tarama: ${ago} sn önce\nSon blok: ${state.lastBlock}\nİzlenen yeni proje: ${es.filter(e => !e.done).length}` });
+            await tg.send(id, { text: `${ago < 120 ? '✅ Çalışıyorum' : '⚠️ Ink ağına ulaşmakta zorlanıyorum'}\nSon başarılı tarama: ${ago} sn önce\nSon blok: ${state.lastBlock}\nTakip edilen cüzdan: ${Object.keys(state.watch).length}\nİzlenen yeni proje: ${es.filter(e => !e.done).length}` });
           } else if (cmd === '/tokenac' || cmd === '/tokenkapat') {
             state.watchTokens = cfg.watchTokens = cmd === '/tokenac'; save();
-            await tg.send(id, { text: cfg.watchTokens ? '✅ NFT\'si olmayan tokenlar da bildirilecek.' : '🔕 Artık yalnız NFT ve Token + NFT projeleri bildirilecek.' });
+            await tg.send(id, { text: cfg.watchTokens ? '✅ Sıradan tokenlar da bildirilecek.' : '🔕 Sıradan tokenlar kapalı. NFT, Token + NFT ve takip ettiğin cüzdanlar gelmeye devam eder.' });
+          } else if (cmd === '/takip' || cmd === '/takipsil') {
+            const a = (arg ?? '').toLowerCase(), name = rest.join(' ').slice(0, 40);
+            if (!/^0x[0-9a-f]{40}$/.test(a) || (cmd === '/takip' && !name)) await tg.send(id, { text: cmd === '/takip' ? 'Şöyle yaz: /takip 0xCüzdanAdresi İsim' : 'Şöyle yaz: /takipsil 0xCüzdanAdresi' });
+            else if (cmd === '/takip') {
+              if (!state.watch[a] && Object.keys(state.watch).length >= 200) throw new Error('en fazla 200 cüzdan takip edilebilir');
+              state.watch[a] = name; save();
+              const [bal, count] = await Promise.all([chain.balance(a), chain.rpc('eth_getTransactionCount', [a, 'latest'])]);
+              await tg.send(id, { text: `⭐ Takipte: ${esc(name)}\nInk bakiyesi: ${eth(bal)} ETH\nInk işlem sayısı: ${Number(count)}${Number(count) ? '' : '\n⚠️ Bu cüzdan Ink ağını hiç kullanmamış, adresi kontrol et.'}` });
+            } else { const had = state.watch[a]; delete state.watch[a]; save(); await tg.send(id, { text: had ? `Takipten çıktı: ${esc(had)}` : 'Bu adres listede yok.' }); }
+          } else if (cmd === '/takipliste') {
+            const lines = Object.entries(state.watch).map(([a, n]) => `⭐ ${esc(n)}\n<code>${a}</code>`);
+            if (!lines.length) await tg.send(id, { text: 'Liste boş. Eklemek için: /takip 0xCüzdanAdresi İsim' });
+            for (let i = 0; i < lines.length; i += 30) await tg.send(id, { text: lines.slice(i, i + 30).join('\n') });
           } else if (cmd === '/kontrol') {
             if (!/^0x[0-9a-f]{40}$/i.test(arg ?? '')) await tg.send(id, { text: 'Şöyle yaz: /kontrol 0xKontratAdresi' });
             else await tg.send(id, await inspect(arg));

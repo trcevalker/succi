@@ -16,10 +16,10 @@ function setup({ logs, txs, balances = {}, calls = {}, old = [], receipts = {}, 
   const alerts = [];
   const chain = {
     logs: async (f, _t, q) => f < 1e6 ? Array.from({ length: holders }, (_, i) => nft('0xold', pad(n(i + 1)).replace('0x' + '0'.repeat(24), '0x'))) : logs.filter(l => (!q.address || q.address.includes(l.address)) && [].concat(q.topics[0]).includes(l.topics[0])
-      && (!q.topics[1] || q.topics[1] === l.topics[1])),
+      && (!q.topics[1] || q.topics[1] === l.topics[1]) && (!q.topics[2] || q.topics[2].includes(l.topics[2]))),
     rpc: async (m, [a]) => { assert.equal(m, 'eth_getCode'); return old.includes(a) ? '0x60' : '0x'; },
     call: async (a, d) => calls[a + d] ?? null, balance: async a => balances[a] ?? 0n,
-    tx: async h => ({ hash: h, to: POOL, input: '0x', value: n(10n ** 16n), ...txs[h] }), receipt: async h => ({ logs: receipts[h] ?? [] }),
+    tx: async h => ({ hash: h, to: POOL, input: '0x', value: n(10n ** 16n), ...txs[h] }), receipt: async h => ({ logs: receipts[h] ?? logs.filter(l => l.transactionHash === h) }),
     explore: async () => null, creation: async () => ({ block: holders ? 1e6 - 10 : 1e6, tx: '0xcreate', from: creator }),
   };
   const det = new Detector({ chain, cfg: { ...cfg, ...conf }, state: newState(), onAlert: a => { alerts.push(a); } });
@@ -89,4 +89,28 @@ test('Telegram resmi reddederse yazılı gönderilir', async () => {
   const tg = new Telegram('t', async u => { const m = u.split('/').pop(); seen.push(m); return Response.json(m === 'sendPhoto' ? { ok: false } : { ok: true, result: 1 }, { status: m === 'sendPhoto' ? 400 : 200 }); });
   await tg.send(1, { text: 'x', photo: { type: 'image/png', body: Buffer.from('x') } });
   assert.deepEqual(seen, ['sendPhoto', 'sendMessage']);
+});
+test('takip edilen cüzdan: eski projede bile alım bildirilir, hediye ve makbuz bildirilmez', async () => {
+  const W = A('7'), logs = [erc('0x1', POOL, W), erc('0x2', POOL, W)], base = { logs, old: [TOK], conf: { watchTokens: false } };
+  const go = async o => { const s = setup({ ...base, ...o }); s.det.state.watch = { [W]: 'Sergio' }; await s.run(); await s.run(); return s.alerts; };
+  const paid = await go({ txs: { '0x1': { from: W }, '0x2': { from: W } } });
+  assert.deepEqual(paid.map(a => [a.reasons, a.who, a.entity.token]), [[['tracked'], 'Sergio', TOK]]);
+  assert.equal((await go({ txs: { '0x1': { from: A('9') }, '0x2': { from: A('9') } } })).length, 0);
+  assert.equal((await go({ txs: { '0x1': { from: W }, '0x2': { from: W } }, calls: { [TOK + SEL.underlying]: pad(POOL) } })).length, 0);
+  const viaWeth = { txs: { '0x1': { from: A('9') }, '0x2': { from: A('9') } }, receipts: { '0x1': [erc('0x1', W, POOL, A('e'))] } };
+  assert.equal((await go(viaWeth))[0].buy.paidWith, 'WETH');
+});
+test('takip edilen geliştirici kontrat çıkarınca bildirilir, sahte owner() bildirilmez', async () => {
+  const o = { logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: DEV, to: null } } };
+  const s = setup({ ...o, creator: DEV }); s.det.state.watch = { [DEV]: 'Dev' }; await s.run();
+  assert.deepEqual(s.alerts.map(a => [a.reasons, a.who]), [[['dev'], 'Dev']]);
+  assert.ok(render(s.alerts[0], {}, cfg).text.includes('Dev yeni kontrat'));
+  const f = setup({ ...o, calls: { [TOK + SEL.owner]: pad(DEV) } }); f.det.state.watch = { [DEV]: 'Dev' }; await f.run();
+  assert.equal(f.alerts.length, 0);
+});
+test('takip edilen cüzdan Token + NFT alınca tek bildirim', async () => {
+  const W = A('7'), s = setup({ logs: [erc('0x1', POOL, W), nft('0x1', W, 5)], txs: { '0x1': { from: W } }, old: [TOK, NFT],
+    calls: { [NFT + SEL.baseERC20]: pad(TOK), [TOK + SEL.mirrorERC721]: pad(NFT) } });
+  s.det.state.watch = { [W]: 'X' }; await s.run();
+  assert.deepEqual(s.alerts.map(a => [a.entity.nft, a.entity.token, a.buy.nftCount]), [[NFT, TOK, 1]]);
 });
