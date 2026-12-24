@@ -111,6 +111,20 @@ export async function market(addr) {
   } catch { return null; }
 }
 
+// ETH/USD: WETH karşılığı işlem gören en likit havuzdan.
+export async function ethUsdPrice() {
+  const weth = '0x4200000000000000000000000000000000000006';
+  try {
+    const r = await fetch(`https://api.dexscreener.com/tokens/v1/ink/${weth}`, { signal: AbortSignal.timeout(10000) });
+    const ps = (await r.json()).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+    for (const p of ps) {
+      const usd = p.baseToken?.address?.toLowerCase() === weth ? Number(p.priceUsd) : p.quoteToken?.address?.toLowerCase() === weth ? Number(p.priceUsd) / Number(p.priceNative) : 0;
+      if (usd > 0 && Number.isFinite(usd)) return usd;
+    }
+  } catch { /* fiyat yok */ }
+  return 0;
+}
+
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, n).join(''));
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };

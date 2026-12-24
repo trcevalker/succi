@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Chain, sleep, SEL, decodeAddr } from './chain.js';
 import { Detector, newState } from './detector.js';
-import { enrich, render, esc, eth, market } from './info.js';
+import { enrich, render, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -16,7 +16,7 @@ const num = (k, d) => {
 const wei = n => BigInt(Math.round(n * 1e9)) * 10n ** 9n;
 let ethPrice = { at: 0, usd: 0 };
 async function ethUsd() {
-  if (Date.now() - ethPrice.at > 6e5) { const m = await market('0x4200000000000000000000000000000000000006'); if (m?.price) ethPrice = { at: Date.now(), usd: m.price }; }
+  if (Date.now() - ethPrice.at > 6e5) { const usd = await ethUsdPrice(); if (usd) ethPrice = { at: Date.now(), usd }; }
   return ethPrice.usd;
 }
 const cfg = {
