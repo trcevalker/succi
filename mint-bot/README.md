@@ -29,7 +29,18 @@ npm start
 
 5. Telegram'da kendi botuna hemen `/start` yaz. İlk yazan kişi botun sahibi olur, bot başkasına cevap vermez.
 
-Terminal veya bilgisayar kapanınca bot da durur. 7/24 çalışması için bir sunucu (VPS) gerekir.
+Terminal veya bilgisayar kapanınca bot da durur.
+
+## 7/24 sunucuda çalıştırma
+
+Ubuntu 24.04 kurulu bir VPS'e root olarak bağlan ve çalıştır (güncellemek için de aynısı):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/trcevalker/succi/claude/great-maxwell-m011ft/mint-bot/kur.sh -o kur.sh && bash kur.sh
+```
+
+Token'ı sorar, botu servis olarak kurar; sunucu yeniden başlasa da bot kendiliğinden açılır.
+Aynı token'la botu iki yerde birden çalıştırma. Kayıtlar: `journalctl -u ink-mint-bot -n 50`
 
 ## Komutlar
 
