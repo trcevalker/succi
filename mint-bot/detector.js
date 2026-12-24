@@ -28,7 +28,7 @@ export function parseLog(l) {
 }
 
 export class Detector {
-  constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log }); }
+  constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log, young: new Set() }); }
 
   // true: yeni, false: eski, null: anlaşılamadı
   async isYoung(addr, block, hours = this.cfg.maxAgeHours) {
@@ -173,13 +173,18 @@ export class Detector {
     }
     for (const g of [...groups.values()].sort((a, b) => a.block - b.block || a.kind.localeCompare(b.kind))) {
       if (s.seen[g.key] || s.skip[g.address]) continue;
+      // Ucuz kontrol önce: cüzdanlara yağan eski/spam tokenlar tek istekle elenir.
+      if (!this.young.has(g.address)) {
+        const young = await this.isYoung(g.address, g.block, this.cfg.trackAgeHours);
+        if (young === null) continue;
+        if (!young) { s.skip[g.address] = g.block; continue; }
+        this.young.add(g.address);
+      }
       const buy = await this.walletBuy(g);
       if (!buy) continue;
       let hit = s.hits[s.alias[g.address] ?? g.address];
       if (!hit) {
-        const young = await this.isYoung(g.address, g.block, this.cfg.trackAgeHours);
-        if (young === null) continue;
-        if (!young || await this.isReceipt(g.address, g.kind)) { s.skip[g.address] = g.block; continue; }
+        if (await this.isReceipt(g.address, g.kind)) { s.skip[g.address] = g.block; continue; }
         const tmp = new Detector({ chain: this.chain, cfg: this.cfg, state: newState() });
         const entity = structuredClone(await tmp.discover(g.address, g.kind, g.block, { force: true }));
         hit = { entity, block: g.block, wallets: [], sent: 0 };
@@ -199,6 +204,7 @@ export class Detector {
         who: person, wallet: g.to, big: many ? hit.wallets.map(a => [a, big[a] ?? '']) : undefined,
       });
     }
+    if (this.young.size > 5000) this.young.clear();
     const limit = to - this.cfg.trackAgeHours * BLOCKS_PER_HOUR;
     for (const [a, h] of Object.entries(s.hits)) if (h.block < limit) delete s.hits[a];
     for (const [k, b] of Object.entries(s.seen)) if (b < limit) delete s.seen[k];
