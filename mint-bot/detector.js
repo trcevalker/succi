@@ -132,7 +132,10 @@ export class Detector {
     for (const l of fresh.values()) await this.discover(l.address, l.kind, l.block);
     this.prune(to);
 
-    const watched = Object.keys(this.state.index).filter(x => !this.state.entities[this.state.index[x]].done);
+    const watched = Object.keys(this.state.index).filter(x => {
+      const e = this.state.entities[this.state.index[x]];
+      return !e.done && (e.nft || this.cfg.watchTokens); // kapalı olan sıradan tokenlara istek harcama
+    });
     const logs = [];
     for (let i = 0; i < watched.length; i += 100)
       logs.push(...await this.chain.logs(...range, { address: watched.slice(i, i + 100), topics: [[TRANSFER, SINGLE, BATCH]] }));
@@ -144,7 +147,14 @@ export class Detector {
       if (!groups.has(key)) groups.set(key, { id, tx: p.tx, block: p.block, order: Number(l.transactionIndex ?? 0), logs: [] });
       groups.get(key).logs.push(p);
     }
-    for (const g of [...groups.values()].sort((x, y) => x.block - y.block || x.order - y.order)) {
+    // Ücretsiz mint yağmuru botu yavaşlatmasın: proje başına en fazla 8 işlem, kurucununkiler önce.
+    const perProject = new Map();
+    for (const g of groups.values()) perProject.set(g.id, [...(perProject.get(g.id) ?? []), g]);
+    const picked = [...perProject.entries()].flatMap(([id, gs]) => {
+      const mine = g => g.logs.some(l => this.state.entities[id].founders.includes(l.to)) ? 0 : 1;
+      return gs.length <= 8 ? gs : gs.sort((x, y) => mine(x) - mine(y)).slice(0, 8);
+    });
+    for (const g of picked.sort((x, y) => x.block - y.block || x.order - y.order)) {
       const e = this.state.entities[g.id];
       if (e.done) continue;
       const buy = await this.evaluate(e, g);

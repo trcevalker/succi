@@ -125,3 +125,10 @@ test('takip edilen cüzdan Token + NFT alınca tek bildirim', async () => {
   s.det.state.watch = { [W]: 'X' }; s.det.cfg.market = async () => ({ mcap: 1 }); await s.run();
   assert.deepEqual(s.alerts.filter(a => a.reasons[0] === 'tracked').map(a => [a.entity.nft, a.entity.token, a.buy.nftCount]), [[NFT, TOK, 1]]);
 });
+test('mint yağmurunda proje başına inceleme sınırlı, kurucu kaçmaz', async () => {
+  const logs = Array.from({ length: 50 }, (_, i) => nft('0x' + i, '0x' + String(i + 100).padStart(40, '0'), i)), txs = {};
+  logs.forEach((l, i) => { txs['0x' + i] = { from: '0x' + String(i + 100).padStart(40, '0'), value: '0x0' }; });
+  logs.push(nft('0xf', DEV, 99)); txs['0xf'] = { from: DEV };
+  const s = setup({ logs, txs, creator: DEV }); let asked = 0; const tx = s.det.chain.tx; s.det.chain.tx = h => { asked++; return tx(h); };
+  await s.run(); assert.ok(asked <= 8); assert.deepEqual(s.alerts.map(a => a.reasons), [['founder']]);
+});

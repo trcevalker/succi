@@ -33,7 +33,7 @@ export class RpcError extends Error {}
 
 export class Chain {
   constructor({ rpcUrls, explorer, fetchFn = fetch }) {
-    Object.assign(this, { rpcUrls, explorer, fetchFn, idx: 0, id: 0, next: 0 });
+    Object.assign(this, { rpcUrls, explorer, fetchFn, idx: 0, id: 0, next: 0, cache: new Map() });
   }
 
   // Ücretsiz RPC sınırına takılmamak için istekler aralıklı gider.
@@ -70,8 +70,20 @@ export class Chain {
   }
 
   async head() { return Number(await this.rpc('eth_blockNumber', [])); }
-  tx(hash) { return this.rpc('eth_getTransactionByHash', [hash]); }
-  receipt(hash) { return this.rpc('eth_getTransactionReceipt', [hash]); }
+  tx(hash) { return this.once('eth_getTransactionByHash', hash); }
+  receipt(hash) { return this.once('eth_getTransactionReceipt', hash); }
+
+  // Aynı işlem (ör. yüzlerce cüzdana tek seferde dağıtım) tekrar tekrar sorulmasın.
+  once(method, hash) {
+    const key = method + hash;
+    if (!this.cache.has(key)) {
+      if (this.cache.size > 500) this.cache.clear();
+      const p = this.rpc(method, [hash]);
+      this.cache.set(key, p);
+      p.then(r => { if (!r) this.cache.delete(key); }, () => this.cache.delete(key));
+    }
+    return this.cache.get(key);
+  }
   async balance(a) { return BigInt(await this.rpc('eth_getBalance', [a, 'latest'])); }
 
   // Kontratın kurulduğu blok ve onu kuran işlem. lo bloğunda kontrat henüz yok, hi bloğunda var olmalı.
