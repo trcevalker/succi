@@ -8,16 +8,22 @@ const require = createRequire(import.meta.url);
 const CHUNK = 24000; // a contract's code may be at most 24,576 bytes
 const MARK = '<!--NFT-->';
 
-export function compile() {
+/** The games that can be deployed. */
+export const GAMES = {
+  farmink: { contract: 'Farmink', file: new URL('../index.html', import.meta.url), name: 'FARMINK', symbol: 'FARMINK' },
+  orbits: { contract: 'TwoOrbits', file: new URL('./game.html', import.meta.url), name: 'Two Orbits', symbol: 'ORBIT' },
+};
+
+export function compile(name) {
   const input = {
     language: 'Solidity',
-    sources: { 'OnchainGame.sol': { content: readFileSync(new URL('./OnchainGame.sol', import.meta.url), 'utf8') } },
+    sources: Object.fromEntries(['OnchainGame', name].map(n => [`${n}.sol`, { content: readFileSync(new URL(`./${n}.sol`, import.meta.url), 'utf8') }])),
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', viaIR: true, outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } },
   };
   const out = JSON.parse(solc.compile(JSON.stringify(input), { import: p => ({ contents: readFileSync(require.resolve(p), 'utf8') }) }));
   const problems = (out.errors || []).filter(e => e.severity === 'error');
   if (problems.length) throw new Error(problems.map(e => e.formattedMessage).join('\n'));
-  const c = out.contracts['OnchainGame.sol'].OnchainGame;
+  const c = out.contracts[`${name}.sol`][name];
   return { abi: c.abi, bytecode: '0x' + c.evm.bytecode.object };
 }
 
@@ -42,8 +48,8 @@ export function pack(file) {
   return { chunks, sizes: { html: Buffer.byteLength(html), gzip: gz.length, stored: stored.length } };
 }
 
-export async function deploy(signer, { file, name, symbol, maxSupply, price, log = () => {} }) {
-  const { abi, bytecode } = compile();
+export async function deploy(signer, { contract: type, file, name, symbol, maxSupply, price, log = () => {} }) {
+  const { abi, bytecode } = compile(type);
   const { chunks, sizes } = pack(file);
   log(`game: ${sizes.html} bytes, gzip ${sizes.gzip}, stored ${sizes.stored} in ${chunks.length} chunk(s)`);
   const contract = await new ContractFactory(abi, bytecode, signer).deploy(name, symbol, maxSupply, price);

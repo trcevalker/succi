@@ -1,4 +1,4 @@
-import * as T from 'three';import {G,M,mat,bake,Tentacle,outM,R} from './kit.js';
+import {farmer,cap as capC} from './nft.js';import * as T from 'three';import {G,M,mat,bake,Tentacle,outM,R} from './kit.js';
 const S=Math.sin,C=Math.cos,PI=Math.PI;
 const steel=mat(0x8391a8),dark=mat(0x3c4358),rub=mat(0x2b2c3e),wood=mat(0x9a6238),wood2=mat(0x7c4b2c),brass=mat(0xd59a3c),orange=mat(0xe0713a),paint=mat(0xb0603a,{name:'paint'}),paint2=mat(0xc87a50,{name:'paint2'}),leather=mat(0x8a5a34),
  lampM=new T.MeshBasicMaterial({color:new T.Color(2.6,2.2,1.3)}),glass=mat(0x9fdcf2,{emissive:0x2a6a8a});
@@ -26,10 +26,10 @@ export function rover(){const root=new T.Group(),body=new T.Group();root.add(bod
  const oct=octo();oct.g.position.set(-.5,1.2,0);body.add(oct.g);
  const L=new T.SpotLight(0xffe0a0,38,15,.55,.8,1.2);L.position.set(.6,2.6,0);L.target.position.set(8,0,0);root.add(L,L.target);
  return{root,body,bl,rl,oct,update(d,t,dt,st){tr[0](d*1);tr[1](d*1);for(const w of wh)w.rotation.z=-d/w.userData.r;rl.rotation.z=-st.reel;body.position.y=S(t*17)*.008+S(d*3)*.02*Math.min(1,Math.abs(st.v));body.rotation.z=st.pitch;body.rotation.x=st.roll;oct.update(t,st)}}}
-export function octo(){const g=new T.Group(),skin=mat(0x9a55e0),skinD=mat(0x7a3cc4),pink=mat(0xf0a0d8,{fxo:{c:.2}});const s=new T.Group();
+export function octo(){const g=new T.Group(),skin=mat(farmer[0]),skinD=mat(farmer[1]),pink=mat(0xf0a0d8,{fxo:{c:.2}});const s=new T.Group();
  const pr=[[0,1.02],[.3,1.0],[.52,.86],[.63,.6],[.62,.3],[.5,.02],[.42,-.2],[.44,-.45],[.5,-.7],[.46,-.95],[0,-1]].map(p=>new T.Vector2(p[0]||.001,p[1])).reverse();
  const cv=new T.SplineCurve(pr);const hg=new T.LatheGeometry(cv.getPoints(30),26);const head=new T.Group();
- head.add(M(hg,skin,[0,1.1,0]));for(let i=0;i<14;i++){const a=R(6.28),y=R(.1,.7),r=.61*(1-Math.max(0,y-.45)*.55);const q=M(G.sph(R(.03,.07),8,6),mat(0xc48bf5),[C(a)*r,1.1+y,S(a)*r],[0,-a,0],[.35,1,1]);q.userData.noOut=1;head.add(q)}
+ head.add(M(hg,skin,[0,1.1,0]));for(let i=0;i<14;i++){const a=R(6.28),y=R(.1,.7),r=.61*(1-Math.max(0,y-.45)*.55);const q=M(G.sph(R(.03,.07),8,6),mat(farmer[2]),[C(a)*r,1.1+y,S(a)*r],[0,-a,0],[.35,1,1]);q.userData.noOut=1;head.add(q)}
  // snout drape
  for(const [z,l]of[[-.24,.42],[0,.55],[.24,.42]])head.add(M(G.cap(.13,l),skin,[.5,.95-l*.2,z],[z*.5,0,.2]));
  // goggles
@@ -37,7 +37,7 @@ export function octo(){const g=new T.Group(),skin=mat(0x9a55e0),skinD=mat(0x7a3c
  for(const z of[-.27,.27]){head.add(M(G.cyl(.27,.24,.2,22),brass,[.58,1.42,z],[0,0,-PI/2]),M(G.tor(.25,.05),leather,[.69,1.42,z],[0,PI/2,0]),M(G.sph(.225),glass,[.62,1.42,z],[0,0,0],[.55,1,1]));
   const p=M(G.sph(.1),mat(0x1a1238,{fxo:{c:0,rim:0}}),[.735,1.41,z*.92],[0,0,0],[.3,1.15,1]),h=M(G.sph(.04),new T.MeshBasicMaterial({color:0xffffff}),[.765,1.48,z*.92+.05]);p.userData.noOut=h.userData.noOut=1;head.add(p,h)}
  // backwards cap
- const cap=mat(0x2f9c95),capD=mat(0x227a78);head.add(M(new T.SphereGeometry(.72,24,10,0,6.2832,0,PI*.5),cap,[-.04,1.62,0],[0,0,.12],[1,.86,1]),M(G.cyl(.73,.73,.09,24),capD,[-.04,1.62,0],[0,0,.12]),M(G.cyl(.42,.42,.06,20),capD,[-.72,1.52,0],[0,0,.3],[1.2,1,1.05]),M(G.sph(.07),orange,[-.1,2.21,0]));
+ const cap=mat(capC[0]),capD=mat(capC[1]);head.add(M(new T.SphereGeometry(.72,24,10,0,6.2832,0,PI*.5),cap,[-.04,1.62,0],[0,0,.12],[1,.86,1]),M(G.cyl(.73,.73,.09,24),capD,[-.04,1.62,0],[0,0,.12]),M(G.cyl(.42,.42,.06,20),capD,[-.72,1.52,0],[0,0,.3],[1.2,1,1.05]),M(G.sph(.07),orange,[-.1,2.21,0]));
  head.add(M(G.cyl(.17,.17,.03,18),mat(0xffcb45),[.52,2.0,0],[0,0,-.95]));
  const hb=bake(head);g.add(hb);
  s.add(M(G.cyl(.5,.6,.62,20),mat(0x4a6fb0),[0,.3,0]),M(G.box(.12,.42,.55,.05),mat(0x5a80c4),[.5,.42,0],[0,0,.12]));for(const z of[-.3,.3])s.add(M(G.box(1.02,.09,.13,.03),mat(0x5a80c4),[.02,.72,z]),M(G.cyl(.06,.06,.05,10),brass,[.54,.62,z*.75],[0,0,PI/2]));g.add(bake(s));

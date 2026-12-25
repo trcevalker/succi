@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node test.mjs farmink && node test.mjs orbits",
     "deploy": "node deploy.mjs"
   },
   "devDependencies": {

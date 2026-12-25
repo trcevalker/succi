@@ -15,3 +15,6 @@ Open `index.html` in a browser (single file, no server needed).
 Build from `src/`: `npm install && npm run build`
 
 `media/farmink-trailer.mp4` was captured from the earlier v0.1 build with scripted input.
+
+`onchain-nft/` turns the game into an NFT stored entirely on chain. `src/nft.js` holds what differs per token
+(reef, terrain, farmer, cap, first crop, gift); opened as a plain file, the game is unchanged.

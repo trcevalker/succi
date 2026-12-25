@@ -1,4 +1,4 @@
-import * as T from 'three';import {G,M,mat,bake,R} from './kit.js';import {mats} from './actors.js';import {cityAt,LOTS} from './econ.js';import {uC} from './world.js';
+import * as T from 'three';import {G,M,mat,bake,R} from './kit.js';import {mats} from './actors.js';import {cityAt,LOTS} from './econ.js';import {uC} from './world.js';import {reef} from './nft.js';
 const S=Math.sin,C=Math.cos,PI=Math.PI;
 export const lots=[];for(let j=0;j<7;j++)for(let i=0;i<9;i++)lots.push({x:-36+12*i,z:-19.5-13*j});lots.sort((a,b)=>Math.hypot(a.x-9,(a.z+14)*.95)-Math.hypot(b.x-9,(b.z+14)*.95));
 const win=new T.MeshBasicMaterial({color:new T.Color(1.5,.95,.35)}),cyan=new T.MeshBasicMaterial({color:new T.Color(.35,1.5,1.7)}),pinkL=new T.MeshBasicMaterial({color:new T.Color(1.8,.4,1.3)});
@@ -26,7 +26,7 @@ const TYPES=[
 export const NT=TYPES.length;const TOPY=[3,3.4,4,3,4.4,6,10,17,28,34];
 const pal=[0xf2b48a,0x9ad0c0,0xf0d27a,0xd9a0d8,0x9fb8f0,0xf0a0a0,0xb8e09a,0xffffff];
 export function city(sc){const packs=TYPES.map(f=>{const g=new T.Group();f(g);return bake(g,.035).children.map(m=>{const im=new T.InstancedMesh(m.geometry,m.material,LOTS);im.castShadow=m.castShadow;im.receiveShadow=true;im.frustumCulled=false;im.count=0;sc.add(im);return im})});
- const o=new T.Object3D(),c=new T.Color();const rg=new T.IcosahedronGeometry(1,1),wild=new T.InstancedMesh(rg,mat(0x5d4a94),LOTS*2),cg=G.cap(.22,1),coral=new T.InstancedMesh(cg,mat(0xffffff),LOTS*4);wild.castShadow=coral.castShadow=true;wild.frustumCulled=coral.frustumCulled=false;sc.add(wild,coral);for(let i=0;i<LOTS*4;i++)coral.setColorAt(i,c.setHex([0xf0688c,0xf59052,0xd45fd0,0x58c8d8][i%4]));const rr=[...Array(LOTS*6)].map(()=>R());
+ const o=new T.Object3D(),c=new T.Color();const rg=new T.IcosahedronGeometry(1,1),wild=new T.InstancedMesh(rg,mat(reef.rock[0]),LOTS*2),cg=G.cap(.22,1),coral=new T.InstancedMesh(cg,mat(0xffffff),LOTS*4);wild.castShadow=coral.castShadow=true;wild.frustumCulled=coral.frustumCulled=false;sc.add(wild,coral);for(let i=0;i<LOTS*4;i++)coral.setColorAt(i,c.setHex(reef.coral[i%4]));const rr=[...Array(LOTS*6)].map(()=>R());
  const st={cols:[],pulse:-1,pt:0,r:0,to:0,n:0,cur:[]};
  const put=(i,s)=>{const b=st.cur[i];if(!b)return;const l=lots[i];o.position.set(l.x,0,l.z);o.rotation.set(0,b.rot,0);o.scale.set(1+(s-1)*-.35,b.sy*s*(b.cut??1),1+(s-1)*-.35);o.updateMatrix();for(const m of packs[b.t]){m.setMatrixAt(b.ix,o.matrix);m.instanceMatrix.needsUpdate=true}};
  st.set=(L,anim)=>{const a=cityAt(L);st.cur=[];st.cols=[];const ct=TYPES.map(()=>0);for(let i=0;i<LOTS;i++){const tier=i<a.k?a.r:i<a.n?a.r-1:-1;if(tier<0)continue;const t=tier<NT?tier:NT-4+(tier+i)%4;const over=Math.max(0,tier-NT+1);
