@@ -20,7 +20,9 @@
   --side: #0e1a45;
 }
 :root[data-theme="dark"] { --side: #0c0e12; }
-[data-theme="winter"] body { background: linear-gradient(#0a1230, #101f52 70%, #16296a) fixed; }
+html { background: var(--bg); }
+:root[data-theme="winter"] { background: #101f52 linear-gradient(#0a1230, #101f52 70%, #16296a) fixed; }
+[data-theme="winter"] body { background: none; }
 
 .scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; image-rendering: pixelated; pointer-events: none; }
 
