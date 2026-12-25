@@ -3290,7 +3290,7 @@ function probeStatusText(probe) {
       : stage?.source === 'onchain' ? ' · ücretsiz' : ' · fiyat açılışta okunacak';
     return {
       className: 'good',
-      text: `Public aşama ${when} tarihinde açılıyor. Bot işlemleri önceden hazırlar ve açılışta gönderir${priceNote}.`,
+      text: `Public aşama ${when} tarihinde açılıyor. Allowlist aşamaları atlanır; bot işlemleri önceden hazırlar ve açılışta gönderir${priceNote}.`,
     };
   }
   if (probe.status === 'no-public-stage') {
