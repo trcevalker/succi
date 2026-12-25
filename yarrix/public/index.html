@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yarrix</title>
+<meta name="description" content="Ethereum ve dört EVM ağında, ayrı Solana bölümünde ve ayrı Bitcoin bölümünde sıfır cüzdan üret; BRC-20, Runes, Ordinals ve OpenSea mint botlarını çalıştır. Anahtarların tarayıcında kalır.">
+<meta name="theme-color" content="#08090B">
+<meta property="og:title" content="Yarrix · Sıfır cüzdan, tek tık">
+<meta property="og:description" content="Çok ağlı cüzdan kasası ve blok blok çalışan mint botu.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css?v=2.2.0">
+<link rel="stylesheet" href="/bot.css?v=1.0.0">
+<link rel="stylesheet" href="/shell.css?v=1.0.0">
+<script src="/js/theme.js?v=1.0.0"></script>
+</head>
+<body>
+<canvas class="scene" id="winterScene" aria-hidden="true" hidden></canvas>
+<a class="skip-link" href="#main">İçeriğe geç</a>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M14.5 3a6.5 6.5 0 0 0-6.2 8.4L3 16.7V21h4.3l1.1-1.1v-2.2h2.2l1.4-1.4A6.5 6.5 0 1 0 14.5 3Zm2.6 3.9a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 2h11a2 2 0 0 1 2 2v11h-2V4H8V2Zm-3 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2v12h11V8H5Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 2h6l1 2h4v2H4V4h4l1-2Zm-3 6h12l-1 14H7L6 8Zm3 3v8h2v-8H9Zm4 0v8h2v-8h-2Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.5 5.2l1.9-.7A10 10 0 0 0 4 9V4H2v8h8v-2H5.1A8 8 0 0 1 12 4Zm0 16a8 8 0 0 1-7.5-5.2l-1.9.7A10 10 0 0 0 20 15v5h2v-8h-8v2h4.9A8 8 0 0 1 12 20Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2a1 1 0 0 1 1 1v10H4V11a1 1 0 0 1 1-1h2Zm2 0h6V7a3 3 0 0 0-6 0v3Zm2 5v3h2v-3h-2Z"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 9.9-1h-2.1A3 3 0 0 0 9 7v3h10a1 1 0 0 1 1 1v10H4V11a1 1 0 0 1 1-1h2Zm2 5v3h2v-3h-2Z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M13 5l7 7-7 7-1.4-1.4 4.6-4.6H4v-2h12.2l-4.6-4.6L13 5Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9.2 18.3 3 12.1l2-2 4.2 4.2L19 4.5l2 2-11.8 11.8Z"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 2 1 22h22L12 2Zm1 16h-2v2h2v-2Zm0-8h-2v6h2v-6Z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3ZM5 5h5v2H7v10h10v-3h2v5H5V5Z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4L11 12.2V3ZM4 19h16v2H4v-2Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V5.8L8.4 9.4 7 8l6-6 6 6-1.4 1.4L13 5.8V15h-1ZM4 19h16v2H4v-2Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V5l-8-3Zm-1 14-4-4 1.4-1.4L11 13.2l5.6-5.6L18 9l-7 7Z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h13v3h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm2 1v12h14v-7h-5a3 3 0 0 1 0-6h5V6H5Zm10 2a1 1 0 1 0 0 2h4V8h-4Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.3 12.5l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-1 3v6l5 3 1-1.7-4-2.3V7h-2Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v4.6L4 16v1h16v-1l-2-3.4V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m15.6 3.6 4.8 4.8-11 11H4.6v-4.8l11-11Zm0 2.8-9 9v1.4h1.4l9-9-1.4-1.4Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9L12 2.8Z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM2 20c0-3.3 3.1-6 7-6s7 2.7 7 6h-2c0-2.2-2.2-4-5-4s-5 1.8-5 4H2Zm14.5 0c-.2-1.5-.8-2.9-1.8-3.9.6-.1 1.2-.1 1.8-.1 3.9 0 7 2.2 7 5v1h-2v-1c0-1.7-2.2-3-5-3v2Z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M12 15.6 5.2 8.8l1.4-1.4L12 12.8l5.4-5.4 1.4 1.4L12 15.6Z"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <button class="brand" data-view-link="wallets" aria-label="Yarrix ana sayfa">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M16 5.5l2.35 8.15L26.5 16l-8.15 2.35L16 26.5l-2.35-8.15L5.5 16l8.15-2.35L16 5.5Z" fill="#0A0B0D"/></svg>
+      </span>
+      <span class="brand-text">Yarrix</span>
+      <span class="brand-beta">beta</span>
+    </button>
+
+    <nav class="mainnav" aria-label="Ana menü">
+      <button type="button" data-view-link="wallets" class="on">
+        <svg class="ico" aria-hidden="true"><use href="#i-wallet"></use></svg>
+        Cüzdanlar
+      </button>
+      <button type="button" data-view-link="bot">
+        <svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg>
+        Mint botu
+      </button>
+      <button type="button" data-view-link="history">
+        <svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>
+        Geçmiş
+      </button>
+      <button type="button" data-view-link="signals" class="nav-signals" title="Sinyaller ve yaklaşan mintler">
+        <svg class="ico nav-signals-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h4l3-9 4 12 3-8h4"/></svg>
+        Sinyaller
+        <span class="nav-live-dot" id="signalsNavDot" hidden></span>
+      </button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <button type="button" data-view-link="solana" class="nav-sol" title="Solana bölümü">
+        <svg class="ico nav-sol-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 4h13.9l-2.7 2.7H3.7L6.4 4Zm-2.7 6.6h13.9L20.3 8H6.4L3.7 10.6Zm2.7 6.6h13.9l-2.7 2.7H3.7l2.7-2.7Z"/></svg>
+        Solana
+      </button>
+      <button type="button" data-view-link="bitcoin" class="nav-btc" title="Bitcoin bölümü">
+        <svg class="ico nav-btc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm2.6 9.1c.8-.4 1.3-1.1 1.2-2.1-.2-1.5-1.5-2-3.3-2.1V5h-1.2v1.9h-.9V5H9v1.9H7v1.3h.9v6.5H7v1.3h2v1.9h1.3v-1.9h.9v1.9h1.2v-1.9c1.9-.1 3.2-.7 3.4-2.3.1-1.2-.5-1.9-1.6-2.3-.5-.1-1-.2-1.6-.3Zm-2.7-2.6c1.1 0 2 .2 2 1.2 0 .9-.8 1.2-1.9 1.2h-1.2V8.5h1.1Zm.2 5.9h-1.3v-2.7h1.4c1.2 0 2.1.3 2.1 1.3 0 1.1-.9 1.4-2.2 1.4Z"/></svg>
+        Bitcoin
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="chain-select sol-chain-select" id="solChainChip" hidden>
+        <span class="dot sol-dot"></span>
+        <b>Solana</b>
+      </span>
+      <span class="chain-select sol-chain-select btc-chain-select" id="btcChainChip" hidden>
+        <span class="dot btc-dot"></span>
+        <b>Bitcoin</b>
+      </span>
+      <label class="chain-select" id="evmChainSelectWrap" title="Ağ seç">
+        <span class="dot" id="headerChainDot"></span>
+        <select id="chainSelect" aria-label="Ağ seç"></select>
+      </label>
+      <button type="button" class="vault-chip" id="vaultChip">
+        <svg class="ico" aria-hidden="true"><use href="#i-wallet"></use></svg>
+        <span id="vaultChipText">Cüzdanlar</span>
+      </button>
+    </div>
+
+    <div class="side-foot">
+      <div class="side-clock"><span id="sideTime">--:--:--</span><small id="sideMs"></small></div>
+      <div class="side-row"><span id="sideClockState">Saat ölçülüyor</span><span id="sideDate"></span></div>
+      <div class="side-row"><span>Gas</span>
+      <button type="button" class="gas-chip" id="headerGas" title="Canlı ağ ücreti · yenilemek için tıkla" aria-label="Canlı gas ücreti">
+        <span class="gas-dot" id="headerGasDot" aria-hidden="true"></span>
+        <b id="headerGasValue">— gwei</b>
+      </button>
+      </div>
+      <div class="theme-seg" role="group" aria-label="Tema">
+        <button type="button" data-theme-pick="winter">Kış</button>
+        <button type="button" data-theme-pick="dark">Gece</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="runbar" id="runBar" hidden>
+  <div class="runbar-inner">
+    <span class="run-dot"></span>
+    <span id="runBarText">Bot çalışıyor</span>
+    <button type="button" class="runbar-link" data-view-link="bot">Botu gör</button>
+  </div>
+</div>
+
+<main id="main">
+  <!-- ============ SIGNALS ============ -->
+  <section class="view" id="view-signals" data-view="signals" hidden>
+    <div class="signals-hero">
+      <div class="signals-hero-copy">
+        <p class="eyebrow"><span class="eyebrow-mark"></span> Canlı fırsat akışı</p>
+        <h1>Sinyaller</h1>
+        <p class="lede">Seçtiğin konulardaki paylaşımlar ve yaklaşan mintler tek ekranda.</p>
+        <div class="signals-hero-actions">
+          <button type="button" class="btn btn-primary" id="signalsNotifyBtn">
+            <svg class="ico" aria-hidden="true"><use href="#i-bell"></use></svg>
+            <span>Bildirimleri aç</span>
+          </button>
+          <button type="button" class="btn btn-soft" id="signalsRefreshBtn">
+            <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            Yenile
+          </button>
+          <button type="button" class="btn btn-ghost signals-edit-btn" id="signalsEditBtn">
+            <svg class="ico" aria-hidden="true"><use href="#i-pencil"></use></svg>
+            Konuları düzenle
+          </button>
+        </div>
+      </div>
+      <aside class="signals-hero-card">
+        <div class="signals-hero-head">
+          <span class="tiny-label">ŞU AN</span>
+          <span class="live-pill"><i></i> canlı</span>
+        </div>
+        <div class="next-mint" id="nextMintBox"></div>
+        <div class="signal-stats" id="signalStats"></div>
+        <div class="alpha-line" id="alphaLine" hidden></div>
+      </aside>
+    </div>
+
+    <section class="following-panel" id="followingPanel" aria-label="Takip radarı">
+      <div class="following-head">
+        <div class="following-id">
+          <span class="following-avatar" id="followingAvatar"><svg class="ico" aria-hidden="true"><use href="#i-users"></use></svg></span>
+          <div class="following-id-copy">
+            <span class="tiny-label">Takip radarı</span>
+            <h2 class="following-title" id="followingTitle">Arjun Sethi <span>@arjunsethi</span></h2>
+          </div>
+        </div>
+        <div class="following-meta">
+          <span class="following-count" id="followingCount">— takip</span>
+          <span class="following-status" id="followingStatus">kontrol ediliyor…</span>
+          <button type="button" class="btn btn-soft btn-sm" id="followingRefreshBtn">
+            <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            Yenile
+          </button>
+        </div>
+      </div>
+      <p class="following-lede">Bu hesap yeni birini takip ettiğinde bildirim gelir. İlk açılışta mevcut liste sessizce kaydedilir; sonraki yeni takipler bildirim, ses ve "Yeni" etiketiyle gösterilir.</p>
+      <div class="following-list" id="followingList"></div>
+      <div class="following-empty" id="followingEmpty" hidden>Takip listesi şu an alınamadı. Birazdan tekrar dene.</div>
+    </section>
+
+    <div class="signal-toolbar">
+      <div class="seg seg-small signal-mobile-tabs" id="signalMobileTabs" role="group" aria-label="Akış seç">
+        <button type="button" data-mobile-tab="smart" class="on">Smart</button>
+        <button type="button" data-mobile-tab="signal">Konu</button>
+        <button type="button" data-mobile-tab="mint">Mintler</button>
+      </div>
+      <div class="signal-live-note">
+        <span class="pulse-dot"></span>
+        <span id="signalLiveText">X akışı + MintGo + AlphaBot · son kontrol: az önce</span>
+      </div>
+      <div class="signal-sort">
+        <span class="signal-sort-label">Sırala</span>
+        <div class="seg seg-small" id="signalSortSeg" role="group" aria-label="Sıralama">
+          <button type="button" data-sort="opportunity" class="on">Fırsat önce</button>
+          <button type="button" data-sort="new">En yeni</button>
+        </div>
+      </div>
+      <div class="signal-loading" id="signalLoading" hidden>Akış yükleniyor…</div>
+    </div>
+
+    <div class="opp-filter" id="oppFilter" role="group" aria-label="Fırsat türü"></div>
+    <div class="opp-spotlight" id="oppSpotlight" hidden></div>
+
+    <div class="feed-grid" id="feedGrid" data-mobile="smart">
+      <section class="feed-col" data-feed="smart">
+        <header class="feed-head">
+          <div>
+            <span class="feed-kicker smart">Smart para</span>
+            <h2>Smart hesaplar</h2>
+            <p class="feed-sub">Sadece fırsat paylaşımları · token sinyali yok</p>
+          </div>
+          <span class="feed-count" id="smartCount">0</span>
+        </header>
+        <div class="feed-list" id="smartFeed"></div>
+        <div class="feed-empty" id="smartEmpty" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-users"></use></svg>
+          <p>Bu hesaplardan son 30 günde fırsat paylaşımı gelmedi.</p>
+        </div>
+      </section>
+
+      <section class="feed-col" data-feed="signal">
+        <header class="feed-head">
+          <div>
+            <span class="feed-kicker signal">Konu</span>
+            <h2>Konu akışı</h2>
+            <p class="feed-sub">Airdrop, quest, testnet… yazan paylaşımlar; yeni olanlar en üstte</p>
+          </div>
+          <span class="feed-count" id="signalCount">0</span>
+        </header>
+        <div class="feed-topics" id="signalTopics"></div>
+        <div class="feed-list" id="signalFeed"></div>
+        <div class="feed-empty" id="signalEmpty" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg>
+          <p>Bu konularda yeni paylaşım yok.</p>
+        </div>
+      </section>
+
+      <aside class="mint-rail">
+        <header class="rail-head">
+          <div>
+            <span class="feed-kicker mint">Mint takvimi</span>
+            <h2>Yaklaşan mintler</h2>
+          </div>
+          <span class="feed-count" id="mintCount">0</span>
+        </header>
+        <div class="rail-filters">
+          <div class="seg seg-small" id="mintWindowSeg" role="group" aria-label="Mint zaman aralığı">
+            <button type="button" data-mint-window="today">Bugün</button>
+            <button type="button" data-mint-window="48">48 saat</button>
+            <button type="button" data-mint-window="week">7 gün</button>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="mintPublicOnly" checked>
+            <span>Sadece public</span>
+          </label>
+        </div>
+        <div class="chain-filter" id="mintChainFilter"></div>
+        <div class="mint-list" id="mintList"></div>
+        <div class="feed-empty" id="mintEmpty" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>
+          <p>Bu pencerede yaklaşan mint yok.</p>
+        </div>
+        <div class="rail-source" id="railSource"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ WALLETS ============ -->
+  <section class="view" id="view-wallets" data-view="wallets">
+    <div class="page-head">
+      <h1>Cüzdanlar <span class="count-pill" id="walletCount">0</span></h1>
+      <div class="section-actions">
+        <button type="button" class="btn btn-soft btn-sm" id="refreshBalancesBtn" title="Bakiyeleri yenile">
+          <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+          Yenile
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="importWalletBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+          İçe aktar
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="backupBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>
+          Yedek
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="genWalletBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+          Yeni cüzdan
+        </button>
+      </div>
+    </div>
+
+    <div class="fund-card" id="fundCard">
+  <div class="fund-progress" id="fundProgress" hidden></div>
+      <div>
+        <section class="panel">
+          <div class="main-wallet" id="mainWalletBox"></div>
+        </section>
+        <section class="panel">
+          <h2>Toplu cüzdan aç</h2>
+          <p class="panel-note">Sayıya bas, hepsi birden açılsın. Her seferinde yeni bir katman oluşur.</p>
+          <div class="bulk-picker">
+            <button type="button" class="bulk-trigger" id="bulkTrigger" aria-expanded="false" aria-controls="bulkCreateRow">
+              <span class="bulk-trigger-mark" aria-hidden="true"><svg class="ico"><use href="#i-plus"></use></svg></span>
+              <span class="bulk-trigger-copy">
+                <b>Kaç cüzdan açayım?</b>
+                <small>10 · 20 · 30 · 40 · 50</small>
+              </span>
+              <svg class="ico bulk-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="bulk-menu" id="bulkCreateRow" hidden>
+              <button type="button" class="bulk-option" data-bulk="10"><b>10</b><span>cüzdan</span><small>yeni katman</small></button>
+              <button type="button" class="bulk-option" data-bulk="20"><b>20</b><span>cüzdan</span><small>yeni katman</small></button>
+              <button type="button" class="bulk-option" data-bulk="30"><b>30</b><span>cüzdan</span><small>yeni katman</small></button>
+              <button type="button" class="bulk-option" data-bulk="40"><b>40</b><span>cüzdan</span><small>yeni katman</small></button>
+              <button type="button" class="bulk-option" data-bulk="50"><b>50</b><span>cüzdan</span><small>yeni katman</small></button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="Toplu fonlama">
+        <h2>Toplu fonla</h2>
+        <p class="panel-note">Ana cüzdandan seçtiğin cüzdanlara aynı tutarı gönderir.</p>
+        <div class="fund-controls">
+          <div class="fund-block">
+            <span class="fund-label">Ağ</span>
+            <div class="fund-chains" id="fundChains"></div>
+          </div>
+          <div class="fund-block fund-amount-block">
+            <label class="fund-label" for="fundAmount">Cüzdan başına tutar</label>
+            <div class="fund-amount-row">
+              <input id="fundAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.001">
+              <span id="fundNative">ETH</span>
+            </div>
+            <button type="button" class="link-btn fund-suggest" id="fundSuggest">Önerilen tutarı getir</button>
+            <p class="field-note">Öneri yalnızca mint gas’ını karşılar. Ücretli mintte mint fiyatını da ekle.</p>
+          </div>
+        </div>
+
+      <div class="fund-select">
+        <div class="fund-select-head">
+          <span class="fund-label">Kime <span class="fund-count" id="fundSelCount">0 seçili</span></span>
+          <div class="fund-select-actions">
+            <button type="button" class="link-btn" id="fundSelectAll">Tümünü seç</button>
+            <span class="pick-sep">·</span>
+            <button type="button" class="link-btn" id="fundSelectNone">Temizle</button>
+          </div>
+        </div>
+        <div class="layer-chips" id="fundLayers"></div>
+        <div class="fund-wallet-list" id="fundWalletList"></div>
+      </div>
+
+      <div class="fund-gas">
+        <span class="fund-label">Gas ücreti</span>
+        <div class="gas-panel" data-gas-panel="fund">
+          <div class="gas-top">
+            <span class="gas-dot" aria-hidden="true"></span>
+            <b><span data-gas-gwei>—</span> gwei</b>
+            <small data-gas-caption>canlı ağ ücreti okunuyor…</small>
+            <button type="button" class="gas-refresh" data-gas-refresh aria-label="Gas ücretini yenile" title="Yenile">
+              <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            </button>
+          </div>
+          <div class="gas-tiers" role="group" aria-label="Gas basamağı">
+            <button type="button" data-gas-tier="normal">Standart</button>
+            <button type="button" data-gas-tier="fast">Hızlı <i>1,5×</i></button>
+            <button type="button" data-gas-tier="guaranteed">Garantili <i>3×</i></button>
+            <label class="gas-custom">
+              <input data-gas-input type="text" inputmode="decimal" placeholder="Kendi" autocomplete="off" aria-label="Kendi gas fiyatın (gwei)">
+              <span>gwei</span>
+            </label>
+          </div>
+          <p class="gas-hint" data-gas-hint>Gas ücreti okunuyor…</p>
+        </div>
+      </div>
+
+      <div class="fund-foot">
+        <div class="fund-summary" id="fundSummary"></div>
+        <button type="button" class="btn btn-primary" id="fundBtn" disabled>Seçili cüzdanları fonla</button>
+      </div>
+
+
+      </section>
+    </div>
+
+    <h2 class="list-title">Tüm cüzdanlar</h2>
+    <div class="wallet-grid" id="walletGrid"></div>
+
+    <div class="empty-card" id="walletEmpty">
+      <span class="empty-mark"><svg class="ico" aria-hidden="true"><use href="#i-wallet"></use></svg></span>
+      <h3>İlk cüzdanın seni bekliyor</h3>
+      <p>Tek tıkla sıfır bir cüzdan üret. Anahtarı yalnızca sende kalır; istersen MetaMask'e aktarırsın.</p>
+      <button type="button" class="btn btn-primary" id="genWalletEmptyBtn">Cüzdan üret</button>
+      <p class="empty-alt">veya elindeki bir anahtarı <button type="button" class="link-btn" id="importWalletEmptyBtn">içe aktar</button> · <button type="button" class="link-btn" id="restoreEmptyBtn">yedek metnini geri yükle</button></p>
+    </div>
+
+    <div class="notice notice-soft security-note">
+      <svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>
+      <p><b>Parola yok, yedek dosyası yok.</b> Cüzdanlar bu tarayıcının deposunda tutulur ve tarayıcıdan çıkmaz. Ara sıra <b>Yedek</b> düğmesiyle anahtar metnini kopyalayıp bir yere kaydet; tarayıcı verilerini temizlersen cüzdanlar silinir.</p>
+    </div>
+  </section>
+
+  <!-- ============ BOT ============ -->
+  <section class="view" id="view-bot" data-view="bot" hidden>
+    <div class="view-head bot-head">
+      <h1>Mint botu</h1>
+      <p class="lede">Kontratı ya da mint linkini yapıştır, cüzdanlarını seç, başlat. Mint açılınca işlemleri bot gönderir.</p>
+    </div>
+
+    <div class="bot-grid">
+      <div class="card form-card">
+        <div class="step">
+          <h3>Ne mint edilecek?</h3>
+          <div class="seg seg-small source-seg" id="sourceSeg" hidden>
+            <button type="button" data-source="contract" class="on">Kontrat adresi</button>
+            <button type="button" data-source="link">Site linki</button>
+          </div>
+          <label class="field" for="contractInput">
+            <span id="contractLabel">Kontrat adresi veya mint linki</span>
+            <div class="input-row">
+              <input id="contractInput" type="text" placeholder="0x… veya https://opensea.io/…" spellcheck="false" autocomplete="off" autocapitalize="off">
+              <button type="button" class="btn btn-primary" id="checkBtn">
+                <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                <span id="checkBtnText">Kontrol et</span>
+              </button>
+            </div>
+          </label>
+          <div id="contractResult" class="contract-result"></div>
+          <div class="chain-row">
+            <span id="contractHint">Ağ kendiliğinden bulunur</span>
+            <div class="chain-cards" id="botChains" role="group" aria-label="Ağ"></div>
+          </div>
+        </div>
+
+        <div class="step">
+          <h3>Hangi cüzdanlarla?</h3>
+          <p class="step-hint">Her cüzdan kendi işlemini gönderir; her birinde gas için bakiye olmalı.</p>
+            <div class="pick-toolbar">
+              <button type="button" class="link-btn" id="selectAllBtn">Tümünü seç</button>
+              <span class="pick-sep">·</span>
+              <button type="button" class="link-btn" id="selectNoneBtn">Temizle</button>
+              <span class="pick-count" id="selCount">0 cüzdan seçili</span>
+            </div>
+            <div class="pick-list" id="botWalletList"></div>
+            <div class="pick-empty" id="botWalletEmpty" hidden>
+              <p>Henüz cüzdanın yok.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="botGenWalletBtn">Hemen bir tane üret</button>
+            </div>
+        </div>
+
+        <div class="step">
+          <h3>Adet ve ücret</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Adet <small>cüzdan başına</small></span>
+                <div class="stepper">
+                  <button type="button" class="step-btn" id="qtyMinus" aria-label="Azalt">−</button>
+                  <output id="qtyValue">1</output>
+                  <button type="button" class="step-btn" id="qtyPlus" aria-label="Arttır">+</button>
+                </div>
+              </label>
+              <label class="field" for="maxPriceInput">
+                <span>Maks fiyat <small><b id="nativeSym">ETH</b> · 0 = sadece ücretsiz</small></span>
+                <input id="maxPriceInput" type="text" inputmode="decimal" value="0" autocomplete="off">
+              </label>
+            </div>
+            <div class="field">
+              <span>Gas ücreti <small>cüzdan başına</small></span>
+              <div class="gas-panel" data-gas-panel="bot">
+                <div class="gas-top">
+                  <span class="gas-dot" aria-hidden="true"></span>
+                  <b><span data-gas-gwei>—</span> gwei</b>
+                  <small data-gas-caption>canlı ağ ücreti okunuyor…</small>
+                  <button type="button" class="gas-refresh" data-gas-refresh aria-label="Gas ücretini yenile" title="Yenile">
+                    <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                  </button>
+                </div>
+                <div class="gas-tiers" role="group" aria-label="Gas basamağı">
+                  <button type="button" data-gas-tier="normal">Standart</button>
+                  <button type="button" data-gas-tier="fast">Hızlı <i>1,5×</i></button>
+                  <button type="button" data-gas-tier="guaranteed">Garantili <i>3×</i></button>
+                  <label class="gas-custom">
+                    <input data-gas-input type="text" inputmode="decimal" placeholder="Kendi" autocomplete="off" aria-label="Kendi gas fiyatın (gwei)">
+                    <span>gwei</span>
+                  </label>
+                </div>
+                <p class="gas-hint" data-gas-hint>Gas ücreti okunuyor…</p>
+              </div>
+            </div>
+            <label class="check-row" id="privateRow" hidden>
+              <input type="checkbox" id="privateSend">
+              <span>
+                <b>Özel işlem gönderimi</b>
+                <small>Ethereum'da Flashbots Protect kullanır. İşlem public mempool'a düşmez.</small>
+              </span>
+            </label>
+            <details class="advanced">
+              <summary>Gelişmiş: calldata ve gas limiti</summary>
+              <label class="field" for="customDataInput">
+                <span>Hazır calldata <small>doldurursan fonksiyon ve adet yok sayılır</small></span>
+                <input id="customDataInput" type="text" placeholder="0x…" spellcheck="false" autocomplete="off">
+              </label>
+              <div class="form-grid">
+                <label class="field" for="gasCapInput">
+                  <span>Maks gas <small>gwei · üst sınır</small></span>
+                  <input id="gasCapInput" type="text" inputmode="decimal" autocomplete="off">
+                </label>
+              </div>
+              <p class="field-note">Gas ücreti bu sınırı aşarsa bot işlem göndermez. Çok rekabetçi mintlerde artırabilirsin.</p>
+            </details>
+        </div>
+
+        <div class="arm-bar">
+          <div class="arm-summary">
+            <b id="armSummary">Bir kontrat seç</b>
+            <small id="armSub">Kontratı kontrol et, cüzdanları seç, sonra başlat.</small>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg" id="armBtn" disabled>
+            <svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>
+            Botu başlat
+          </button>
+        </div>
+      </div>
+
+      <aside class="bot-side">
+        <div class="card live-card">
+          <div class="live-head">
+            <span class="pulse-dot" id="liveDot"></span>
+            <b id="liveTitle">Bot beklemede</b>
+            <span class="live-block mono" id="liveBlock">—</span>
+          </div>
+          <div class="task-list" id="taskList"></div>
+          <div class="empty-mini" id="taskEmpty">
+            <p>Çalışan bot yok. Kurduğun bot ve cüzdanların durumu burada görünür.</p>
+          </div>
+        </div>
+
+        <div class="card ready-card">
+          <h3>Hazırlık</h3>
+          <ul class="ready-list" id="readyList"></ul>
+          <p class="ready-note">Bu sekme açık kalmalı. Arka planda çalışır; sekmeyi kapatırsan ya da bilgisayar uyursa durur.</p>
+        </div>
+
+        <details class="card console-card" open>
+          <summary class="console-head">
+            <span>Olaylar</span>
+            <button type="button" class="link-btn" id="consoleClear">Temizle</button>
+          </summary>
+          <div class="console" id="console" aria-live="polite" aria-label="Bot olayları"></div>
+        </details>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section class="view" id="view-history" data-view="history" hidden>
+    <div class="view-head">
+      <p class="eyebrow"><span class="eyebrow-mark"></span> Geçmiş</p>
+      <h1>Geçmiş</h1>
+      <p class="lede">Üretilen cüzdanlar, bot denemeleri ve gönderilen işlemler.</p>
+    </div>
+    <div class="card history-card">
+      <div class="history-toolbar">
+        <div class="seg seg-small" id="historyFilter" role="group" aria-label="Geçmiş filtresi">
+          <button type="button" data-filter="all" class="on">Tümü</button>
+          <button type="button" data-filter="tx">İşlemler</button>
+          <button type="button" data-filter="wallet">Cüzdanlar</button>
+          <button type="button" data-filter="fund">Fonlama</button>
+          <button type="button" data-filter="bot">Bot</button>
+        </div>
+        <button type="button" class="link-btn" id="clearLogsBtn">Geçmişi temizle</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+      <div class="empty-mini" id="historyEmpty">
+        <svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>
+        <p>Henüz bir hareket yok.<br>İlk cüzdanını üretince burası dolmaya başlar.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SOLANA ============ -->
+  <section class="view" id="view-solana" data-view="solana" hidden>
+    <div class="sol-hero">
+      <div class="hero-copy">
+        <p class="eyebrow sol-eyebrow"><span class="sol-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6.4 4h13.9l-2.7 2.7H3.7L6.4 4Zm-2.7 6.6h13.9L20.3 8H6.4L3.7 10.6Zm2.7 6.6h13.9l-2.7 2.7H3.7l2.7-2.7Z"/></svg>
+        </span> Solana · ayrı bölüm</p>
+        <h1>Solana</h1>
+        <p class="lede">Cüzdan üret, SOL yükle, Candy Machine adresini tanıt. Bot her yeni slotta minti dener.</p>
+        <div class="sol-facts">
+          <span><b>~400 ms</b> slot süresi</span>
+          <span><b>ed25519</b> anahtar</span>
+          <span><b>SOL</b> ağ ücreti</span>
+        </div>
+      </div>
+      <aside class="hero-card sol-hero-card">
+        <div class="hero-card-head">
+          <span class="mini-badge">SOLANA AKIŞI</span>
+          <span class="mini-live sol-live"><i></i> mainnet</span>
+        </div>
+        <ol class="mini-steps">
+          <li><span>1</span><div><b>Solana cüzdanı üret</b><small>Tek tıkla yeni bir ed25519 anahtar. Anahtarı sende kalır.</small></div></li>
+          <li><span>2</span><div><b>SOL gönder</b><small>Mint ücretsiz olsa da ağ ücreti ve hesap kirası için SOL gerekir.</small></div></li>
+          <li><span>3</span><div><b>Candy Machine'i tanıt</b><small>Adresi yapıştır, grubu seç, botu başlat. Her slotta dener.</small></div></li>
+        </ol>
+        <div class="hero-card-foot">
+          <span class="tiny-label">BU BÖLÜMDE</span>
+          <div class="mini-chains">
+            <span class="mini-chain"><span class="dot sol-dot"></span>Solana Mainnet</span>
+            <span class="mini-chain"><span class="dot sol-dot"></span>Candy Machine v3</span>
+            <span class="mini-chain"><span class="dot sol-dot"></span>ed25519</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Solana cüzdanları</p>
+        <h2>Cüzdanlar <span class="count-pill sol-count" id="solWalletCount">0</span></h2>
+      </div>
+      <div class="section-actions">
+        <button type="button" class="btn btn-soft btn-sm" id="solRefreshBtn" title="SOL bakiyelerini yenile">
+          <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+          Yenile
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="solImportBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+          İçe aktar
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="solBackupBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>
+          Yedek
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="solRestoreOpenBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+          Geri yükle
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="solGenBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+          Cüzdan üret
+        </button>
+      </div>
+    </div>
+
+    <div class="wallet-grid" id="solWalletGrid"></div>
+
+    <div class="empty-card" id="solWalletEmpty">
+      <span class="empty-mark sol-empty-mark"><svg class="ico" aria-hidden="true"><use href="#i-wallet"></use></svg></span>
+      <h3>İlk Solana cüzdanın seni bekliyor</h3>
+      <p>Tek tıkla sıfır bir Solana cüzdanı üret. Anahtarı yalnızca sende kalır; Phantom veya Backpack'e aktarabilirsin.</p>
+      <button type="button" class="btn btn-primary" id="solGenEmptyBtn">Solana cüzdanı üret</button>
+      <p class="empty-alt">veya elindeki bir anahtarı <button type="button" class="link-btn" id="solImportEmptyBtn">içe aktar</button> · <button type="button" class="link-btn" id="solRestoreEmptyBtn">yedek metnini geri yükle</button></p>
+    </div>
+
+    <div class="notice notice-soft security-note sol-security">
+      <svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>
+      <p><b>Solana anahtarları ayrı tutulur.</b> Bu cüzdanlar EVM cüzdanlarından bağımsızdır; adresler base58, anahtarlar ed25519 formatındadır. Ara sıra <b>Yedek</b> düğmesiyle anahtar metnini kopyalayıp sakla. Tarayıcı verilerini temizlersen cüzdanlar silinir.</p>
+    </div>
+
+    <div class="section-head sol-bot-head">
+      <div>
+        <p class="eyebrow">Solana mint botu</p>
+        <h2>Candy Machine botu</h2>
+      </div>
+    </div>
+
+    <div class="bot-grid">
+      <div class="card form-card">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>Candy Machine adresini tanıt</h3>
+            <p class="step-hint">Mint sitesindeki <b>Candy Machine</b> adresini yapıştır; site adresini değil. Bot koleksiyonu, fiyatı, başlangıç saatini ve mint gruplarını okur.</p>
+            <label class="field" for="solMintInput">
+              <span>Candy Machine adresi</span>
+              <div class="input-row">
+                <input id="solMintInput" type="text" placeholder="Base58 adres (örn. 9xQe…)" spellcheck="false" autocomplete="off" autocapitalize="off">
+                <button type="button" class="btn btn-primary" id="solCheckBtn">
+                  <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                  <span>Kontrol et</span>
+                </button>
+              </div>
+            </label>
+            <div id="solContractResult" class="contract-result"></div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>Ayarları yap</h3>
+            <div class="form-grid">
+              <label class="field" for="solMaxPriceInput">
+                <span>Maks fiyat <small>SOL · 0 = sadece ücretsiz</small></span>
+                <input id="solMaxPriceInput" type="text" inputmode="decimal" value="0" autocomplete="off">
+              </label>
+              <label class="field" for="solPriorityInput">
+                <span>Öncelik ücreti <small>mikro-lamport / CU</small></span>
+                <input id="solPriorityInput" type="text" inputmode="numeric" value="10000" autocomplete="off">
+              </label>
+            </div>
+            <div class="field" id="solGroupField" hidden>
+              <span>Mint grubu <small>bu mint birden fazla grup kullanıyor</small></span>
+              <select id="solGroupSelect" class="sol-select"></select>
+              <p class="field-note" id="solGroupNote"></p>
+            </div>
+            <div class="field">
+              <span>Hız</span>
+              <div class="seg" id="solSpeedSeg" role="group" aria-label="Solana hızı">
+                <button type="button" data-sol-speed="normal" class="on">Standart</button>
+                <button type="button" data-sol-speed="fast">Hızlı</button>
+                <button type="button" data-sol-speed="aggressive">Agresif</button>
+              </div>
+              <p class="field-note">Öncelik ücreti işlemin doğrulayıcılar tarafından öne alınmasını sağlar. Yüksek değer daha hızlı onay, daha yüksek ücret demektir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>Cüzdanları seç</h3>
+            <p class="step-hint">Her cüzdan ayrı bir işlem gönderir. Mint için her cüzdanda biraz SOL olmalı.</p>
+            <div class="pick-toolbar">
+              <button type="button" class="link-btn" id="solSelectAllBtn">Tümünü seç</button>
+              <span class="pick-sep">·</span>
+              <button type="button" class="link-btn" id="solSelectNoneBtn">Temizle</button>
+              <span class="pick-count" id="solSelCount">0 cüzdan seçili</span>
+            </div>
+            <div class="pick-list" id="solBotWalletList"></div>
+            <div class="pick-empty" id="solBotWalletEmpty" hidden>
+              <p>Henüz Solana cüzdanın yok.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="solBotGenWalletBtn">Hemen bir tane üret</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="arm-bar">
+          <div class="arm-summary">
+            <b id="solArmSummary">Bir Candy Machine seç</b>
+            <small id="solArmSub">Adresi kontrol et, cüzdanları seç, sonra başlat.</small>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg sol-arm-btn" id="solArmBtn" disabled>
+            <svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>
+            Botu başlat
+          </button>
+        </div>
+      </div>
+
+      <aside class="bot-side">
+        <div class="card live-card">
+          <div class="live-head">
+            <span class="pulse-dot" id="solLiveDot"></span>
+            <b id="solLiveTitle">Solana botu beklemede</b>
+            <span class="live-block mono" id="solLiveSlot">—</span>
+          </div>
+          <div class="task-list" id="solTaskList"></div>
+          <div class="empty-mini" id="solTaskEmpty">
+            <svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg>
+            <p>Henüz çalışan bir Solana botu yok.<br>Candy Machine'i tanıt, cüzdanları seç, başlat.</p>
+          </div>
+        </div>
+
+        <div class="card console-card">
+          <div class="console-head">
+            <span><i class="console-dot"></i> Solana akışı</span>
+            <button type="button" class="link-btn" id="solConsoleClear">temizle</button>
+          </div>
+          <div class="console" id="solConsole" aria-live="polite" aria-label="Solana bot olayları"></div>
+        </div>
+
+        <div class="bot-tip">
+          <svg class="ico" aria-hidden="true"><use href="#i-warn"></use></svg>
+          <p>Bot yalnızca bu sekme açıkken çalışır. Solana'da her slot yaklaşık 400 ms sürer; bot yeni slotta minti simüle eder, açıksa işlemi gönderir. Bot vergisi olan mintlerde kapalıyken işlem göndermez.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ BITCOIN ============ -->
+  <section class="view" id="view-bitcoin" data-view="bitcoin" hidden>
+    <div class="sol-hero btc-hero">
+      <div class="hero-copy">
+        <p class="eyebrow btc-eyebrow"><span class="btc-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm2.6 9.1c.8-.4 1.3-1.1 1.2-2.1-.2-1.5-1.5-2-3.3-2.1V5h-1.2v1.9h-.9V5H9v1.9H7v1.3h.9v6.5H7v1.3h2v1.9h1.3v-1.9h.9v1.9h1.2v-1.9c1.9-.1 3.2-.7 3.4-2.3.1-1.2-.5-1.9-1.6-2.3-.5-.1-1-.2-1.6-.3Zm-2.7-2.6c1.1 0 2 .2 2 1.2 0 .9-.8 1.2-1.9 1.2h-1.2V8.5h1.1Zm.2 5.9h-1.3v-2.7h1.4c1.2 0 2.1.3 2.1 1.3 0 1.1-.9 1.4-2.2 1.4Z"/></svg>
+        </span> Bitcoin · ayrı bölüm</p>
+        <h1>Bitcoin</h1>
+        <p class="lede">Taproot cüzdan üret ya da UniSat’ı bağla, mint linkini yapıştır. BRC-20, Runes ve Ordinals mintlerini tanır.</p>
+        <div class="sol-facts btc-facts">
+          <span><b>Taproot</b> bc1p adres</span>
+          <span><b>BRC-20 · Runes</b> inscription</span>
+          <span><b>UniSat</b> tek onay</span>
+        </div>
+      </div>
+      <aside class="hero-card sol-hero-card btc-hero-card">
+        <div class="hero-card-head">
+          <span class="mini-badge">BITCOIN AKIŞI</span>
+          <span class="mini-live btc-live"><i></i> mainnet</span>
+        </div>
+        <ol class="mini-steps">
+          <li><span>1</span><div><b>Taproot cüzdanı üret</b><small>bc1p adresi, sıfır anahtar. UniSat WIF'ini de içe aktarabilirsin.</small></div></li>
+          <li><span>2</span><div><b>BTC gönder</b><small>Mint ücretsiz olsa da commit, reveal ve postage için BTC gerekir.</small></div></li>
+          <li><span>3</span><div><b>Linki tanıt</b><small>BRC-20, Rune, PSBT veya ödeme adresi otomatik bulunur.</small></div></li>
+        </ol>
+        <div class="hero-card-foot">
+          <span class="tiny-label">BU BÖLÜMDE</span>
+          <div class="mini-chains">
+            <span class="mini-chain"><span class="dot btc-dot"></span>Bitcoin Mainnet</span>
+            <span class="mini-chain"><span class="dot btc-dot"></span>Ordinals</span>
+            <span class="mini-chain"><span class="dot btc-dot"></span>UniSat / PSBT</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Bitcoin cüzdanları</p>
+        <h2>Cüzdanlar <span class="count-pill btc-count" id="btcWalletCount">0</span></h2>
+      </div>
+      <div class="section-actions">
+        <button type="button" class="btn btn-soft btn-sm" id="btcRefreshBtn" title="BTC bakiyelerini yenile">
+          <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+          Yenile
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="btcImportBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+          İçe aktar
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="btcBackupBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>
+          Yedek
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="btcRestoreOpenBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>
+          Geri yükle
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btcGenBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+          Cüzdan üret
+        </button>
+      </div>
+    </div>
+
+    <div class="wallet-grid" id="btcWalletGrid"></div>
+
+    <div class="empty-card" id="btcWalletEmpty">
+      <span class="empty-mark btc-empty-mark"><svg class="ico" aria-hidden="true"><use href="#i-wallet"></use></svg></span>
+      <h3>İlk Bitcoin cüzdanın seni bekliyor</h3>
+      <p>Tek tıkla sıfır bir Taproot cüzdanı üret. Anahtarı yalnızca sende kalır; UniSat veya Xverse'e WIF olarak aktarabilirsin.</p>
+      <button type="button" class="btn btn-primary" id="btcGenEmptyBtn">Bitcoin cüzdanı üret</button>
+      <p class="empty-alt">veya elindeki bir WIF anahtarını <button type="button" class="link-btn" id="btcImportEmptyBtn">içe aktar</button> · <button type="button" class="link-btn" id="btcRestoreEmptyBtn">yedek metnini geri yükle</button></p>
+    </div>
+
+    <div class="notice notice-soft security-note btc-security">
+      <svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>
+      <p><b>Bitcoin anahtarları ayrı tutulur.</b> Bu cüzdanlar EVM ve Solana cüzdanlarından bağımsızdır; adresler Taproot (bc1p), anahtarlar sıkıştırılmış WIF formatındadır. Ara sıra <b>Yedek</b> düğmesiyle anahtar metnini kopyalayıp sakla. Tarayıcı verilerini temizlersen cüzdanlar silinir.</p>
+    </div>
+
+    <div class="section-head sol-bot-head btc-bot-head">
+      <div>
+        <p class="eyebrow">Kendi cüzdanın</p>
+        <h2>UniSat bağlantısı</h2>
+      </div>
+    </div>
+
+    <div class="card btc-uni-card" id="btcUniCard">
+      <div class="btc-uni-left">
+        <span class="btc-uni-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm2.6 9.1c.8-.4 1.3-1.1 1.2-2.1-.2-1.5-1.5-2-3.3-2.1V5h-1.2v1.9h-.9V5H9v1.9H7v1.3h.9v6.5H7v1.3h2v1.9h1.3v-1.9h.9v1.9h1.2v-1.9c1.9-.1 3.2-.7 3.4-2.3.1-1.2-.5-1.9-1.6-2.3-.5-.1-1-.2-1.6-.3Zm-2.7-2.6c1.1 0 2 .2 2 1.2 0 .9-.8 1.2-1.9 1.2h-1.2V8.5h1.1Zm.2 5.9h-1.3v-2.7h1.4c1.2 0 2.1.3 2.1 1.3 0 1.1-.9 1.4-2.2 1.4Z"/></svg>
+        </span>
+        <div>
+          <b id="btcUniStatus">UniSat cüzdanı bağlı değil</b>
+          <small id="btcUniSub">Tarayıcındaki UniSat eklentisiyle bağlan; ödeme mintlerinde tek onayla gönder.</small>
+          <code class="btc-uni-addr" id="btcUniAddress" hidden></code>
+        </div>
+      </div>
+      <div class="btc-uni-right">
+        <b id="btcUniBalance" class="btc-uni-balance" hidden>— BTC</b>
+        <button type="button" class="btn btn-primary btn-sm" id="btcUniConnectBtn">UniSat'ı bağla</button>
+        <button type="button" class="btn btn-soft btn-sm" id="btcUniDisconnectBtn" hidden>Kes</button>
+        <a class="btn btn-soft btn-sm" id="btcUniInstallBtn" href="https://unisat.io/download" target="_blank" rel="noopener" hidden>UniSat kur</a>
+      </div>
+    </div>
+
+    <div class="section-head sol-bot-head btc-bot-head">
+      <div>
+        <p class="eyebrow">Bitcoin mint botu</p>
+        <h2>Inscription & rune minti</h2>
+      </div>
+    </div>
+
+    <div class="bot-grid">
+      <div class="card form-card">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>Linki veya kimliği tanıt</h3>
+            <p class="step-hint">OpenSea, eqc20.com veya mint sitesi linkini; ya da inscription kimliği, rune kimliği (blok:tx), txid, Bitcoin adresi yapıştır. Site türü otomatik anlaşılır.</p>
+            <label class="field" for="btcMintInput">
+              <span>Mint linki / kimliği</span>
+              <div class="input-row">
+                <input id="btcMintInput" type="text" placeholder="https://… veya 840000:1 veya bc1p…" spellcheck="false" autocomplete="off" autocapitalize="off">
+                <button type="button" class="btn btn-primary" id="btcCheckBtn">
+                  <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                  <span>Bul</span>
+                </button>
+              </div>
+            </label>
+            <div id="btcProbeResult" class="contract-result"></div>
+          </div>
+        </div>
+
+        <div class="step" id="btcMintSettingsStep">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>Ayarları yap</h3>
+            <div class="form-grid">
+              <label class="field" for="btcFeeInput">
+                <span>Fee <small>sat/vB · cüzdan başına</small></span>
+                <input id="btcFeeInput" type="text" inputmode="decimal" value="2" autocomplete="off">
+              </label>
+              <label class="field" for="btcPostageInput">
+                <span id="btcPostageLabel">Inscription postage <small>sat · çıktıda kalan</small></span>
+                <input id="btcPostageInput" type="text" inputmode="numeric" value="800" autocomplete="off">
+              </label>
+            </div>
+            <div class="field">
+              <span>Hız</span>
+              <div class="seg" id="btcFeeSeg" role="group" aria-label="Bitcoin fee hızı">
+                <button type="button" data-btc-fee="economy">Ekonomik</button>
+                <button type="button" data-btc-fee="normal" class="on">Standart</button>
+                <button type="button" data-btc-fee="fast">Hızlı</button>
+              </div>
+              <p class="field-note" id="btcFeeNote">Canlı mempool ücreti okunuyor…</p>
+            </div>
+            <details class="btc-custom-inscription">
+              <summary>Kendi inscription'ını yaz</summary>
+              <label class="field" for="btcContentType">
+                <span>İçerik türü</span>
+                <input id="btcContentType" type="text" value="text/plain;charset=utf-8" autocomplete="off">
+              </label>
+              <label class="field" for="btcContentBody">
+                <span>İçerik <small>en fazla ~8 KB</small></span>
+                <textarea id="btcContentBody" rows="4" placeholder="Merhaba, bu bir Bitcoin inscription'ı." spellcheck="false"></textarea>
+              </label>
+              <p class="field-note">Bu içerik yukarıdaki mint türü BRC-20 değilse kendi inscription'ın olarak kazınır.</p>
+            </details>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>Cüzdanları seç</h3>
+            <p class="step-hint">Her cüzdan ayrı işlem gönderir. BRC-20 ve inscription mintlerinde önce commit onaylanır, sonra reveal yayınlanır.</p>
+            <div class="pick-toolbar">
+              <button type="button" class="link-btn" id="btcSelectAllBtn">Tümünü seç</button>
+              <span class="pick-sep">·</span>
+              <button type="button" class="link-btn" id="btcSelectNoneBtn">Temizle</button>
+              <span class="pick-count" id="btcSelCount">0 cüzdan seçili</span>
+            </div>
+            <div class="pick-list" id="btcBotWalletList"></div>
+            <div class="pick-empty" id="btcBotWalletEmpty" hidden>
+              <p>Henüz Bitcoin cüzdanın yok.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="btcBotGenWalletBtn">Hemen bir tane üret</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="arm-bar">
+          <div class="arm-summary">
+            <b id="btcArmSummary">Bir mint seç</b>
+            <small id="btcArmSub">Linki tanıt, cüzdanları seç, sonra mintle.</small>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg btc-arm-btn" id="btcArmBtn" disabled>
+            <svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>
+            Mintle
+          </button>
+        </div>
+      </div>
+
+      <aside class="bot-side">
+        <div class="card live-card">
+          <div class="live-head">
+            <span class="pulse-dot" id="btcLiveDot"></span>
+            <b id="btcLiveTitle">Bitcoin botu beklemede</b>
+            <span class="live-block mono" id="btcLiveHeight">—</span>
+          </div>
+          <div class="task-list" id="btcTaskList"></div>
+          <div class="empty-mini" id="btcTaskEmpty">
+            <svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg>
+            <p>Henüz çalışan bir Bitcoin botu yok.<br>Linki tanıt, cüzdanları seç, mintle.</p>
+          </div>
+        </div>
+
+        <div class="card console-card">
+          <div class="console-head">
+            <span><i class="console-dot"></i> Bitcoin akışı</span>
+            <button type="button" class="link-btn" id="btcConsoleClear">temizle</button>
+          </div>
+          <div class="console" id="btcConsole" aria-live="polite" aria-label="Bitcoin bot olayları"></div>
+        </div>
+
+        <div class="bot-tip">
+          <svg class="ico" aria-hidden="true"><use href="#i-warn"></use></svg>
+          <p>Bot yalnızca bu sekme açıkken çalışır. BRC-20 minti iki işlemdir: commit onaylanınca reveal gönderilir. Rune minti tek işlemdir. Fee ve postage önceden gösterilir; onay vermeden hiçbir işlem yayınlanmaz.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark small" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M16 5.5l2.35 8.15L26.5 16l-8.15 2.35L16 26.5l-2.35-8.15L5.5 16l8.15-2.35L16 5.5Z" fill="#0A0B0D"/></svg>
+      </span>
+      <span>Yarrix</span>
+    </div>
+    <p>Anahtarlar tarayıcında kalır. Yatırım tavsiyesi değildir.</p>
+    <span class="footer-ver">v2.2</span>
+  </div>
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<input type="file" id="backupFile" accept="application/json,.json" hidden>
+
+<dialog id="modal" class="modal">
+  <div class="modal-card">
+    <button type="button" class="modal-x" id="modalClose" aria-label="Kapat">
+      <svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>
+    </button>
+    <div id="modalContent"></div>
+  </div>
+</dialog>
+
+<noscript>
+  <div class="noscript">Yarrix'i kullanmak için JavaScript'i açman gerekiyor.</div>
+</noscript>
+
+<script src="/vendor/ethers.umd.min.js?v=1.4.2"></script>
+<script type="module" src="/js/app.mjs?v=2.2.0"></script>
+</body>
+</html>

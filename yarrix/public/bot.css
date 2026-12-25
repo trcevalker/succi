@@ -1,0 +1,139 @@
+/* Mint bot view. Loaded after styles.css and scoped to #view-bot, so the
+   Solana and Bitcoin sections keep their own look. */
+
+#view-bot .bot-head { max-width: none; padding: 36px 0 22px; }
+#view-bot .bot-head h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
+#view-bot .bot-head .lede { font-size: 15px; max-width: 100ch; }
+#view-bot .bot-grid { grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
+
+/* form */
+#view-bot .form-card { padding: 0 24px; }
+#view-bot .step { display: block; padding: 24px 0; }
+#view-bot .step h3, #view-bot .ready-card h3 { font-size: 17px; margin: 0 0 12px; }
+#view-bot .step-hint { font-size: 13px; color: var(--muted); margin: -6px 0 14px; }
+#view-bot .field { margin-bottom: 16px; }
+#view-bot .field > span { font-size: 13px; color: var(--text); margin-bottom: 7px; }
+#view-bot .field > span small { font-size: 12.5px; color: var(--muted); }
+#view-bot .field input { height: 46px; font-size: 15px; }
+#view-bot .input-row input { flex: 1 1 auto; min-width: 0; font-size: 14px; }
+#view-bot .input-row .btn { height: 46px; }
+#view-bot .field input::placeholder { color: #7d8894; }
+#view-bot .field-note { font-size: 12.5px; color: var(--muted); }
+#view-bot .form-grid { gap: 14px; }
+#view-bot .stepper { height: 46px; }
+#view-bot .step-btn { width: 48px; font-size: 18px; }
+#view-bot .stepper output { font-size: 16px; }
+
+/* networks */
+#view-bot .chain-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+#view-bot .chain-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+#view-bot .chain-card { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px; border-radius: 999px; }
+#view-bot .chain-card b { font-size: 13px; }
+#view-bot .chain-card small, #view-bot .chain-card .ico { display: none; }
+
+/* contract card */
+#view-bot .probe-card { border-radius: 14px; }
+#view-bot .probe-head { padding: 14px 16px; }
+#view-bot .probe-title { font-size: 16px; }
+#view-bot .probe-title small { font-size: 12.5px; color: var(--muted); }
+#view-bot .badge { font-size: 11px; padding: 4px 9px; }
+#view-bot .probe-meta { padding: 12px 16px; gap: 6px 22px; }
+#view-bot .meta-chip { font-family: var(--sans); font-size: 12.5px; color: var(--muted); border: 0; background: none; padding: 0; }
+#view-bot .meta-chip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+#view-bot .probe-status, #view-bot .probe-error, #view-bot .probe-loading { font-size: 13px; line-height: 1.5; padding: 12px 16px; }
+#view-bot .probe-status .ico { width: 16px; height: 16px; }
+#view-bot .probe-accept { font-size: 13px; }
+
+/* gas */
+#view-bot .gas-panel { padding: 14px; }
+#view-bot .gas-top b { font-size: 16px; }
+#view-bot .gas-top small, #view-bot .gas-hint { font-size: 12.5px; color: var(--muted); }
+#view-bot .gas-refresh { width: 34px; height: 34px; }
+#view-bot .gas-refresh .ico { width: 16px; height: 16px; }
+#view-bot .gas-tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+#view-bot .gas-tiers > button, #view-bot .gas-custom { height: 40px; font-size: 13px; width: auto; min-width: 0; }
+#view-bot .gas-tiers > button i, #view-bot .gas-custom span { font-size: 11.5px; }
+#view-bot .gas-custom input { height: 100%; font-size: 13px; min-width: 0; flex: 1; width: 100%; }
+#view-bot .check-row { padding: 14px; margin-bottom: 16px; }
+#view-bot .check-row input { width: 18px; height: 18px; }
+#view-bot .check-row b { font-size: 13.5px; }
+#view-bot .check-row small { font-size: 12.5px; color: var(--muted); }
+#view-bot .advanced summary { font-size: 13px; color: var(--muted); padding: 4px 0; }
+
+/* wallets */
+#view-bot .pick-toolbar .link-btn { font-size: 13px; }
+#view-bot .pick-count { font-size: 13px; color: var(--muted); }
+#view-bot .pick-list { max-height: 268px; gap: 6px; }
+#view-bot .pick-row { min-height: 46px; padding: 0 14px; }
+#view-bot .pick-row input { width: 17px; height: 17px; }
+#view-bot .pick-addr, #view-bot .pick-bal { font-size: 13px; color: var(--text); }
+#view-bot .pick-name { font-size: 12.5px; color: var(--muted); max-width: 150px; }
+#view-bot .pick-empty { font-size: 13.5px; padding: 24px; }
+
+/* start bar: always within reach */
+#view-bot .arm-bar { position: sticky; bottom: 0; z-index: 5; margin: 0 -24px; padding: 16px 24px; background: var(--panel); border-top: 1px solid var(--line-2); border-radius: 0 0 var(--radius) var(--radius); }
+#view-bot .arm-summary b { font-size: 15px; }
+#view-bot .arm-summary small { font-size: 13px; color: var(--muted); white-space: normal; }
+
+/* right column */
+#view-bot .live-card, #view-bot .ready-card { padding: 18px; }
+#view-bot .live-head b { font-size: 15px; }
+#view-bot .live-block { font-size: 12px; color: var(--muted); }
+#view-bot .empty-mini { font-size: 13.5px; color: var(--muted); padding: 18px 0 4px; text-align: left; }
+#view-bot .task-list:not(:empty) { padding-top: 14px; gap: 12px; }
+#view-bot .task-card { padding: 14px; border-radius: 14px; }
+#view-bot .task-top { margin-bottom: 10px; }
+#view-bot .task-title { font-size: 14.5px; }
+#view-bot .task-chain { font-size: 11.5px; color: var(--muted); }
+#view-bot .task-badge { font-size: 10.5px; padding: 3px 8px; }
+#view-bot .task-stage { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; padding: 0; margin: 0 0 12px; border: 0; background: none; font-family: var(--sans); }
+#view-bot .task-stage .stage-label { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--muted); grid-column: 1; }
+#view-bot .task-stage small { font-size: 12.5px; color: var(--muted); grid-column: 2; grid-row: 1; }
+#view-bot .task-stage .stage-countdown { grid-column: 1 / -1; margin: 0; font-family: var(--display); font-size: 26px; font-weight: 600; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
+#view-bot .task-meta { font-size: 12.5px; color: var(--muted); gap: 4px 14px; }
+#view-bot .task-meta b { color: var(--text); }
+#view-bot .task-progress { height: 5px; margin: 10px 0; }
+#view-bot .task-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+#view-bot .count b { color: var(--text); }
+#view-bot .count.confirmed b { color: var(--good); }
+#view-bot .count.sent b { color: var(--accent); }
+#view-bot .count.failed b { color: var(--bad); }
+#view-bot .task-wallets { max-height: 236px; overflow: auto; gap: 0; }
+#view-bot .task-wallet { font-size: 12.5px; gap: 9px; padding: 6px 0; align-items: flex-start; }
+#view-bot .task-wallet code, #view-bot .task-tx { font-size: 12px; line-height: 18px; white-space: nowrap; }
+#view-bot .wallet-state { width: 18px; height: 18px; font-size: 11px; flex: none; }
+#view-bot .task-wallet .task-note { max-width: none; flex: 1; text-align: right; white-space: normal; color: var(--muted); line-height: 18px; }
+#view-bot .task-wallet.low .task-note { color: var(--bad); }
+#view-bot .task-actions { gap: 16px; padding-top: 10px; }
+#view-bot .task-actions .link-btn { font-size: 13px; }
+
+#view-bot .ready-list { list-style: none; margin: 0; padding: 0; }
+#view-bot .ready-list li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 13.5px; color: var(--muted); }
+#view-bot .ready-list i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+#view-bot .ready-list .ok i { background: var(--good); }
+#view-bot .ready-list .warn i { background: var(--warn); }
+#view-bot .ready-list .bad i { background: var(--bad); }
+#view-bot .ready-list b { margin-left: auto; text-align: right; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+#view-bot .ready-list .bad b { color: var(--bad); }
+#view-bot .ready-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+#view-bot .console-head { list-style: none; cursor: pointer; padding: 14px 18px; font-size: 14px; }
+#view-bot .console-head::-webkit-details-marker { display: none; }
+#view-bot .console-head .link-btn { font-size: 13px; }
+#view-bot .console { height: auto; min-height: 56px; max-height: 240px; font-size: 12px; line-height: 1.6; padding: 10px 18px 14px; }
+#view-bot .console:empty::before { content: "Henüz olay yok."; color: var(--muted); font-family: var(--sans); font-size: 13px; }
+#view-bot .console-time { color: #7d8894; }
+
+@media (max-width: 1080px) {
+  #view-bot .bot-grid { grid-template-columns: minmax(0, 1fr); }
+  #view-bot .bot-side { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  #view-bot .bot-head { padding: 24px 0 16px; }
+  #view-bot .form-card { padding: 0 16px; }
+  #view-bot .input-row input { flex: none; width: 100%; }
+  #view-bot .form-grid { grid-template-columns: 1fr; gap: 0; }
+  #view-bot .gas-tiers { grid-template-columns: 1fr 1fr; }
+  #view-bot .arm-bar { margin: 0 -16px; padding: 12px 16px; }
+  #view-bot .pick-name { max-width: 84px; }
+}
