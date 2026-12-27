@@ -28,7 +28,7 @@ const cfg = {
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
-  maxDevCollections: num('MAX_DEV_COLLECTIONS', 10),
+  maxDevCollections: num('MAX_DEV_COLLECTIONS', 5),
   devMinUsd: num('DEV_MIN_USD', 200000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
@@ -149,7 +149,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
-🚫 OpenSea'de ${cfg.maxDevCollections}'dan fazla koleksiyon çıkarmış dev'lerin projelerini göndermem
+🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem
 
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar

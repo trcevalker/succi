@@ -188,9 +188,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
-  if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış${info.created.n > 5 ? ' ⚠️' : ''}`);
-  const xName = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w{1,15})\/?(?:\?.*)?$/.exec(info.x ?? '')?.[1];
-  if (xName) L.push(`𝕏 Hesabı: @${xName} (projenin yazdığı)`);
+  if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış`);
   const t = info.trust;
   if (t) L.push(`${DOT[t.level]} <b>Güven puanı: ${t.total ?? '?'}${t.total == null ? '' : '/100'}</b> · ${esc(t.verdict)}`);
   L.push('', '<b>Nereden alınır?</b>');
@@ -205,7 +203,6 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   const btn = (text, url) => ({ text, url });
   const rows = [
     [info.site && btn('🌐 Site', info.site), info.x ? btn('𝕏 Hesabı', info.x) : btn("𝕏'te ara", `https://x.com/search?q=${encodeURIComponent(e.token ?? e.nft)}&f=live`)],
-    [xName && btn('🌍 𝕏 hesabının ülkesi', `https://x.com/${xName}/about`)],
     [info.opensea && btn('🌊 OpenSea', info.opensea), e.token && btn('📈 DexScreener', `https://dexscreener.com/ink/${e.token}`)],
     [(b || e.lastTx) && btn('🧾 Örnek alım', `${ex}/tx/${b?.tx ?? e.lastTx}`), btn('📄 Kontrat', `${ex}/address/${e.nft ?? e.token}`)],
   ].map(r => r.filter(Boolean)).filter(r => r.length);
