@@ -151,3 +151,20 @@ test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', asy
   const e = await a.det.discover(NFT, 'nft', 1e6);
   assert.deepEqual([e.nft, e.token, Object.keys(a.det.state.entities).length], [NFT, TOK, 1]);
 });
+test('sonradan gelen NFT: tokenı satın alanlara bildirilir, rastgele airdrop bildirilmez', async () => {
+  const b = buyers(3), run = async ({ bought = true, paid = true } = {}) => {
+    const logs = [erc('0xdep', Z, POOL)], txs = { '0xdep': { from: DEV } }, receipts = {};
+    b.forEach((x, i) => {
+      if (bought) { logs.push(erc('0xt' + i, POOL, x)); txs['0xt' + i] = { from: paid ? x : DEV, value: '0x0' }; receipts['0xt' + i] = paid ? [erc('0xt' + i, x, POOL, A('8')), erc('0xt' + i, POOL, x)] : [erc('0xt' + i, POOL, x)]; }
+      logs.push(nft('0xn' + i, x, i + 1)); txs['0xn' + i] = { from: A('9'), value: '0x0' };
+    });
+    const s = setup({ logs, txs, receipts, calls: { [TOK + SEL.name]: nameHex('Siphons'), [NFT + SEL.name]: nameHex('Siphons') }, conf: { watchTokens: false, bigWallets: { [b[0]]: 'HKT #1' } } });
+    s.det.chain.creation = async () => ({ block: 1e6, tx: '0xdep', from: DEV });
+    await s.run(); await s.run(); return s.alerts;
+  };
+  const a = await run();
+  assert.deepEqual(a.map(x => [x.reasons, x.gifted, x.big, x.entity.nftId, x.entity.gifts]), [[['gift'], 3, [[b[0], 'HKT #1']], '3', undefined]]);
+  const t = render(a[0], {}, cfg).text; assert.ok(t.includes('Token alan 3 kişiye') && t.includes('Listenden alanlar'));
+  assert.equal((await run({ bought: false })).length, 0);
+  assert.equal((await run({ paid: false })).length, 0);
+});

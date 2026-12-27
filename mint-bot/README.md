@@ -8,6 +8,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 👑 Kurucu cüzdan ücretli alım yapınca
 - 🐋 Ink'te en az 2 ETH bakiyesi olan biri alınca
 - 🔥 3 farklı kişi NFT alınca
+- 🎁 Bir projenin tokenını satın alan 3 kişiye NFT'si sonradan gelince (rastgele airdrop sayılmaz)
 - 🐋🛠 En az 2 ETH'si olan veya `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca, sonra kendi projesinden alınca
 - 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
 - ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca

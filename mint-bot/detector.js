@@ -112,7 +112,7 @@ export class Detector {
       return twin;
     }
     const e = {
-      deployer: d.deployer, id: addr, nft: null, token: null, name: d.name, symbol: d.symbol, founders: d.founders, creationTx: d.creationTx,
+      deployer: d.deployer, bornBlock: d.bornBlock, id: addr, nft: null, token: null, name: d.name, symbol: d.symbol, founders: d.founders, creationTx: d.creationTx,
       firstBlock: block, buyers: [], buys: 0, lastTx: null, fired: [], done: !force && d.holders > this.cfg.maxHolders,
     };
     e[kind] = addr;
@@ -172,6 +172,7 @@ export class Detector {
       if (!groups.has(key)) groups.set(key, { id, tx: p.tx, block: p.block, order: Number(l.transactionIndex ?? 0), logs: [] });
       groups.get(key).logs.push(p);
     }
+    for (const id of this.collectGifts(groups)) await this.checkGifts(this.state.entities[id], to);
     // Ücretsiz mint yağmuru botu yavaşlatmasın: proje başına en fazla 8 işlem, kurucununkiler önce.
     const perProject = new Map();
     for (const g of groups.values()) perProject.set(g.id, [...(perProject.get(g.id) ?? []), g]);
@@ -282,6 +283,54 @@ export class Detector {
       tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
       nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
+  }
+
+  // Token + NFT projede, token hareketi olmayan işlemle cüzdanlara basılan NFT'ler (Siphons gibi sonradan dağıtım).
+  collectGifts(groups) {
+    const ids = new Set();
+    for (const g of groups.values()) {
+      const e = this.state.entities[g.id];
+      if (!e.nft || !e.token || e.fired.includes('gift') || e.fired.includes('buyers') || g.logs.some(l => l.kind === 'token')) continue;
+      for (const l of g.logs) if (l.from === ZERO_ADDR && !e.founders.includes(l.to)) {
+        e.gifts ??= {};
+        if (!e.gifts[l.to] && Object.keys(e.gifts).length < 60) { e.gifts[l.to] = { tx: g.tx, block: g.block, id: l.id, erc1155: !!l.erc1155 }; ids.add(e.id); }
+      }
+    }
+    return ids;
+  }
+
+  // NFT'si gelenlerden kaçı daha önce projenin tokenını parayla almış? 3 kişiyse bu airdrop değil, gerçek proje.
+  async checkGifts(e, now) {
+    const all = Object.entries(e.gifts), need = this.cfg.giftMinWallets ?? 3;
+    if (all.length < Math.max(need, e.giftNext ?? 0)) return;
+    e.giftNext = all.length + 3; // tutmazsa her yeni 3 kişide bir yeniden bak
+    const wallets = all.slice(-20), firstBuy = {};
+    const start = Math.max(e.bornBlock ?? e.firstBlock, now - 30000);
+    for (let f = start; f <= now; f += 1000)
+      for (const l of await this.chain.logs(f, Math.min(now, f + 999), { address: [e.token], topics: [TRANSFER, null, wallets.map(([a]) => '0x' + a.slice(2).padStart(64, '0'))] })) {
+        const p = parseLog(l);
+        if (p && p.block <= e.gifts[p.to]?.block) (firstBuy[p.to] ??= []).push(p.tx);
+      }
+    const ok = [];
+    for (const [a, gift] of wallets) {
+      if (!firstBuy[a] || (await this.chain.tx(gift.tx))?.from.toLowerCase() === a) continue;
+      for (const h of firstBuy[a].slice(0, 3)) if (await this.paidFor(a, h, e.token)) { ok.push(a); break; }
+    }
+    if (ok.length < need) return;
+    const last = e.gifts[ok.at(-1)], big = this.cfg.bigWallets ?? {}, s = this.state;
+    e.fired.push('gift');
+    Object.assign(e, { nftId: last.id, erc1155: last.erc1155, lastTx: last.tx });
+    delete e.gifts;
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['gift'], gifted: ok.length,
+      big: ok.filter(a => s.watch[a] || (big[a] && !s.unwatch[a])).map(a => [a, s.watch[a] ?? big[a]]) });
+  }
+
+  // Cüzdan bu işlemde ETH ya da başka bir token (ör. HKT) vererek mi almış?
+  async paidFor(a, hash, token) {
+    const tx = await this.chain.tx(hash);
+    if (tx?.from.toLowerCase() === a && BigInt(tx.value) >= this.cfg.minPaymentWei) return true;
+    const moves = ((await this.chain.receipt(hash))?.logs ?? []).map(parseLog);
+    return moves.some(l => l?.kind === 'token' && l.from === a && l.address !== token && l.amount > 0n);
   }
 
   async evaluate(e, g) {
