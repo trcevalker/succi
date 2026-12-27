@@ -131,18 +131,23 @@ export class Detector {
     return e;
   }
 
-  // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Bakiyesi yüksek diye kimse balina sayılmaz.
+  // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
   listed(a) { return a && !this.state.unwatch[a] ? this.cfg.bigWallets?.[a] : undefined; }
   async checkBigDev(e, d) {
     const s = this.state, a = d.deployer;
     const label = this.listed(a);
-    if (!label) return;
+    let wealth = null;
+    if (!label) { // listede yok: ancak çok zenginse
+      if (!a || !this.cfg.devMinUsd) return;
+      wealth = await this.cfg.wealth(a).catch(() => 0); // okunamadıysa bildirme
+      if (!(wealth >= this.cfg.devMinUsd)) return;
+    }
     const bal = await this.chain.balance(a, d.bornBlock);
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     s.launches[a] = [...past, e.firstBlock];
     if (past.length >= 3) return; // haftada 3'ten fazla proje çıkaran seri üretici
-    e.bigDev = true;
-    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString() });
+    e.bigDev = label ? 'list' : 'rich';
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth });
   }
 
   async process(from, to) {
@@ -364,7 +369,7 @@ export class Detector {
     if (buy.nftId !== null) { e.nftId = buy.nftId; e.erc1155 = buy.erc1155; }
     if (!e.buyers.includes(buy.buyer)) e.buyers.push(buy.buyer);
     const plain = !e.nft && !this.cfg.watchTokens;
-    if (plain && !(e.bigDev && buy.buyer === e.deployer && this.listed(e.deployer))) return; // balinanın düz tokenında yalnız kendi alımı önemli
+    if (plain && !(e.bigDev && buy.buyer === e.deployer && (e.bigDev === 'rich' || this.listed(e.deployer)))) return; // balinanın düz tokenında yalnız kendi alımı önemli
 
     const reasons = [];
     if (e.founders.includes(buy.buyer)) reasons.push('founder');

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Chain, sleep, SEL, decodeAddr } from './chain.js';
 import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
+import { wealthReader } from './wealth.js';
 import { riskCard } from './card.js';
 import { enrich, render, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
@@ -27,6 +28,7 @@ const cfg = {
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
+  devMinUsd: num('DEV_MIN_USD', 200000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   explorer: 'https://explorer.inkonchain.com',
@@ -35,6 +37,7 @@ const cfg = {
 };
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 const chain = new Chain({ rpcUrls: env('RPC_URLS', 'https://rpc-gel.inkonchain.com').split(',').map(s => s.trim()), explorer: cfg.explorer });
+cfg.wealth = wealthReader({ chain, market, ethUsd });
 if (Number(await chain.rpc('eth_chainId', [])) !== 57073) { console.error('RPC adresi Ink ağına ait değil'); process.exit(1); }
 
 // Geçmiş blokları tarayıp ekrana yazar, Telegram'a bir şey göndermez: node bot.js --gecmis BAŞ SON
@@ -130,6 +133,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi ${cfg.bigMinWallets} büyük cüzdan alınca
 🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca, sonra kendi projesinden alınca
+💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:

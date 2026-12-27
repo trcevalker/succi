@@ -132,7 +132,7 @@ const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, gifted, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, market: mk }, info, cfg) {
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
@@ -140,7 +140,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];

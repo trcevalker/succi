@@ -6,13 +6,16 @@ const INIT = '0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438
 const MULTICALL = '0xca11bde05977b3631167028862be2a173976ca11', DEAD = '0x000000000000000000000000000000000000dead', ZERO20 = '0x' + '0'.repeat(40);
 const w = x => BigInt(x).toString(16).padStart(64, '0'), burned = a => a === DEAD || a === ZERO20;
 
-async function balances(chain, token, addrs) {
+const balances = (chain, token, addrs) => multiBalance(chain, addrs.map(a => [token, a]));
+
+// [token, cüzdan] çiftlerinin bakiyeleri, tek istekte 250 tane
+export async function multiBalance(chain, addrs) {
   const out = [];
   for (let i = 0; i < addrs.length; i += 250) {
     const part = addrs.slice(i, i + 250), n = part.length;
     // tryAggregate(false, [(token, balanceOf(adres))]): her kayıt 160 bayt
     const heads = part.map((_, k) => w(n * 32 + k * 160)).join('');
-    const body = part.map(a => w(token) + w(64) + w(36) + ('70a08231' + w(a)).padEnd(128, '0')).join('');
+    const body = part.map(([t, a]) => w(t) + w(64) + w(36) + ('70a08231' + w(a)).padEnd(128, '0')).join('');
     const r = (await chain.call(MULTICALL, '0xbce38bd7' + w(0) + w(64) + w(n) + heads + body))?.slice(2);
     if (!r) throw new Error('bakiyeler okunamadı');
     const at = p => Number('0x' + r.slice(p * 2, p * 2 + 64)), base = at(0) + 32;
