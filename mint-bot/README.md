@@ -56,6 +56,8 @@ Aynı token'la botu iki yerde birden çalıştırma. Kayıtlar: `journalctl -u i
 
 `/takip 0xCüzdan İsim` · `/takipsil 0xCüzdan` · `/takipliste` · `/limit 50` · `/durum` · `/tokenac` · `/tokenkapat` · `/kontrol 0xKontratAdresi`
 
+Grupta: botu gruba ekle, bot sahibi olarak grupta `/grupac` yaz. Kapatmak için `/grupkapat`.
+
 ## Ayarlar
 
 Sınırlar `.env` dosyasında değiştirilir; sonra botu yeniden başlat. `OPENSEA_API_KEY` isteğe bağlıdır,

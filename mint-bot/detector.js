@@ -4,7 +4,7 @@ import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40);
 
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {} });
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {} });
 
 const plainName = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const sameName = (a, b) => plainName(a) !== '' && plainName(a) === plainName(b);

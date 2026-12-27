@@ -98,10 +98,10 @@ async function compose(a) {
   return e.nft && info.photo ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
 }
 
-async function deliver(chat, a) {
-  const [first, ...rest] = await compose(a);
-  await tg.send(chat, first);
-  for (const m of rest) await tg.send(chat, m).catch(x => log('risk kartı gönderilemedi:', x.message));
+async function deliver(chat, a, thread, msgs) {
+  const [first, ...rest] = msgs ?? await compose(a);
+  await tg.send(chat, first, thread);
+  for (const m of rest) await tg.send(chat, m, thread).catch(x => log('risk kartı gönderilemedi:', x.message));
 }
 
 async function sendLoop() {
@@ -109,7 +109,12 @@ async function sendLoop() {
     const a = owner() && state.outbox[0];
     if (!a) { await sleep(500); continue; }
     try {
-      await deliver(owner(), a);
+      const msgs = await compose(a);
+      await deliver(owner(), a, undefined, msgs);
+      for (const [g, thread] of Object.entries(state.groups)) await deliver(g, a, thread || undefined, msgs).catch(x => {
+        log('gruba gönderilemedi:', x.message);
+        if (x.status === 403) delete state.groups[g]; // bot gruptan çıkarılmış
+      });
       log('bildirim:', a.entity.name, a.reasons.join('+'));
     } catch (e) {
       log('gönderilemedi:', e.message);
@@ -152,7 +157,24 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 /tokenkapat - onları kapat
 /kontrol 0x... - bir kontratın özetini ve risk kartını getir
 
+👥 Beni bir gruba ekleyip grupta /grupac yazarsan bildirimler oraya da gelir (/grupkapat kapatır)
 🛡 Tokenı olan her bildirimde risk kartı da gelir`;
+
+// Grupta yalnız botun sahibi bildirimleri açıp kapatabilir. Diğer komutlar özel sohbette çalışır.
+async function groupCommand(m, cmd) {
+  const id = String(m.chat.id), thread = m.is_topic_message ? m.message_thread_id : undefined, say = text => tg.send(id, { text }, thread);
+  if (m.migrate_to_chat_id) { // grup büyüyünce Telegram numarasını değiştirir
+    if (id in state.groups) { delete state.groups[id]; state.groups[m.migrate_to_chat_id] = 0; save(); }
+    return;
+  }
+  if (cmd !== '/grupac' && cmd !== '/grupkapat') return;
+  if (String(m.from?.id) !== String(owner())) {
+    return say(m.sender_chat ? 'Seni tanıyamadım çünkü anonim yöneticisin. Grup ayarından "Anonim kal" seçeneğini kapatıp tekrar yaz.' : 'Bunu yalnız botun sahibi yapabilir.');
+  }
+  if (cmd === '/grupac') { state.groups[id] = thread ?? 0; save(); return say('✅ Bildirimler artık bu gruba da gelecek. Kapatmak için: /grupkapat'); }
+  delete state.groups[id]; save();
+  return say('🔕 Bu gruba artık bildirim gelmeyecek.');
+}
 
 async function commandLoop() {
   let offset = 0;
@@ -160,8 +182,9 @@ async function commandLoop() {
     try {
       for (const u of await tg.api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 40000)) {
         offset = u.update_id + 1;
-        const m = u.message, id = m?.chat.id, [cmd, arg, ...rest] = (m?.text ?? '').trim().split(/\s+/);
+        const m = u.message, id = m?.chat.id, [word, arg, ...rest] = (m?.text ?? '').trim().split(/\s+/), cmd = word.split('@')[0];
         if (!m) continue;
+        if (m.chat.type !== 'private') { await groupCommand(m, cmd).catch(e => log('grup komutu hatası:', e.message)); if (String(id) !== env('CHAT_ID')) continue; }
         if (!owner() && cmd === '/start' && m.chat.type === 'private') { state.owner = id; save(); log('sahip kaydedildi:', id); }
         if (String(id) !== String(owner())) continue;
         try {

@@ -19,17 +19,19 @@ export class Telegram {
     }
   }
 
-  async send(chat, { text, buttons, photo }) {
+  // thread: grubun konu başlıkları açıksa hangi konuya yazılacağı
+  async send(chat, { text, buttons, photo }, thread) {
     const markup = buttons?.length ? { inline_keyboard: buttons } : undefined;
     if (photo) {
       const f = new FormData();
       const gif = photo.type === 'image/gif';
       f.set('chat_id', String(chat)); f.set('caption', text); f.set('parse_mode', 'HTML');
+      if (thread) f.set('message_thread_id', String(thread));
       if (markup) f.set('reply_markup', JSON.stringify(markup));
       f.set(gif ? 'animation' : 'photo', new Blob([photo.body], { type: photo.type }), 'gorsel.' + photo.type.split('/')[1]);
       try { return await this.api(gif ? 'sendAnimation' : 'sendPhoto', f); }
       catch (e) { if (e.status !== 400) throw e; } // resmi beğenmedi: yazılı gönder
     }
-    return this.api('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup: markup, link_preview_options: { is_disabled: true } });
+    return this.api('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', message_thread_id: thread, reply_markup: markup, link_preview_options: { is_disabled: true } });
   }
 }
