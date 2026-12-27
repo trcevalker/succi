@@ -131,13 +131,13 @@ export class Detector {
     return e;
   }
 
-  // Projeyi çıkaran cüzdan balina mı: hazır listede mi ya da kurduğu anda bakiyesi yüksek miydi?
+  // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Bakiyesi yüksek diye kimse balina sayılmaz.
+  listed(a) { return a && !this.state.unwatch[a] ? this.cfg.bigWallets?.[a] : undefined; }
   async checkBigDev(e, d) {
     const s = this.state, a = d.deployer;
-    if (!a || !this.cfg.devWhaleWei) return;
-    const label = s.unwatch[a] ? undefined : this.cfg.bigWallets?.[a];
+    const label = this.listed(a);
+    if (!label) return;
     const bal = await this.chain.balance(a, d.bornBlock);
-    if (label === undefined && bal < this.cfg.devWhaleWei) return;
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     s.launches[a] = [...past, e.firstBlock];
     if (past.length >= 3) return; // haftada 3'ten fazla proje çıkaran seri üretici
@@ -364,7 +364,7 @@ export class Detector {
     if (buy.nftId !== null) { e.nftId = buy.nftId; e.erc1155 = buy.erc1155; }
     if (!e.buyers.includes(buy.buyer)) e.buyers.push(buy.buyer);
     const plain = !e.nft && !this.cfg.watchTokens;
-    if (plain && !(e.bigDev && buy.buyer === e.deployer)) return; // balinanın düz tokenında yalnız kendi alımı önemli
+    if (plain && !(e.bigDev && buy.buyer === e.deployer && this.listed(e.deployer))) return; // balinanın düz tokenında yalnız kendi alımı önemli
 
     const reasons = [];
     if (e.founders.includes(buy.buyer)) reasons.push('founder');

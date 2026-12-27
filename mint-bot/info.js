@@ -140,7 +140,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: `🐋🛠 <b>Balina bir cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];

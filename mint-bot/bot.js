@@ -27,7 +27,6 @@ const cfg = {
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
-  devWhaleWei: wei(num('DEV_WHALE_ETH', 2)),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   explorer: 'https://explorer.inkonchain.com',
@@ -130,7 +129,7 @@ async function inspect(addr) {
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi ${cfg.bigMinWallets} büyük cüzdan alınca
-🐋🛠 Balina bir cüzdan yeni proje çıkarınca, sonra kendi projesinden alınca
+🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca, sonra kendi projesinden alınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:

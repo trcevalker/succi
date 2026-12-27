@@ -139,15 +139,15 @@ test('mint yağmurunda proje başına inceleme sınırlı, kurucu kaçmaz', asyn
 test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', async () => {
   const run = async o => {
     const s = setup({ logs: [erc('0xdep', Z, POOL), erc('0xb', POOL, DEV)], txs: { '0xdep': { from: DEV }, '0xb': { from: DEV } }, creator: DEV,
-      calls: { [TOK + SEL.name]: nameHex('Siphons'), [NFT + SEL.name]: nameHex('SIPHONS') }, ...o, conf: { watchTokens: false, devWhaleWei: 2n * 10n ** 18n, market: async () => ({ mcap: 12000 }), ...o.conf } });
+      calls: { [TOK + SEL.name]: nameHex('Siphons'), [NFT + SEL.name]: nameHex('SIPHONS') }, ...o, conf: { watchTokens: false, bigWallets: { [DEV]: 'HKT #1' }, market: async () => ({ mcap: 12000 }), ...o.conf } });
     s.det.state.launches = o.launches ?? {}; s.det.chain.creation = async a => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run(); return s;
   };
   const rich = { balances: { [DEV]: 3n * 10n ** 18n } };
   const a = await run(rich);
   assert.deepEqual(a.alerts.map(x => x.reasons), [['bigdev'], ['founder']]);
-  assert.ok(render(a.alerts[0], {}, cfg).text.includes('Balina bir cüzdan yeni proje'));
-  assert.deepEqual((await run({ conf: { bigWallets: { [DEV]: 'HKT #1' } } })).alerts[0].who, 'HKT #1');
-  assert.equal((await run({})).alerts.length, 0);
+  assert.ok(render(a.alerts[0], {}, cfg).text.includes('Listendeki büyük cüzdan yeni proje'));
+  assert.equal(a.alerts[0].who, 'HKT #1');
+  assert.equal((await run({ ...rich, conf: { bigWallets: {} } })).alerts.length, 0); // zengin ama listede değil
   assert.equal((await run({ ...rich, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
   assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
   const e = await a.det.discover(NFT, 'nft', 1e6);
