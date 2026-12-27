@@ -130,13 +130,14 @@ const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').tri
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, market: mk }, info, cfg) {
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
     whale: `🐋 <b>Bakiyesi yüksek bir cüzdan aldı</b>${b?.balance ? ` (${eth(b.balance)} ETH)` : ''}`,
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
+    bigdev: `🐋🛠 <b>Balina bir cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];

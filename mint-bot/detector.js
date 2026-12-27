@@ -4,7 +4,10 @@ import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40);
 
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {} });
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {} });
+
+const plainName = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const sameName = (a, b) => plainName(a) !== '' && plainName(a) === plainName(b);
 
 export function parseLog(l) {
   const base = { address: l.address.toLowerCase(), tx: l.transactionHash, block: Number(l.blockNumber) };
@@ -71,7 +74,7 @@ export class Detector {
       this.origin(addr, block),
     ]);
     return {
-      name: decodeString(name), symbol: decodeString(symbol), creationTx: born?.tx ?? null,
+      name: decodeString(name), symbol: decodeString(symbol), creationTx: born?.tx ?? null, bornBlock: born?.block ?? null,
       founders: [...new Set([decodeAddr(owner), born?.from].filter(Boolean))],
       deployer: born?.from ?? null,
       partner: decodeAddr(base) ?? decodeAddr(mirror),
@@ -101,8 +104,15 @@ export class Detector {
         return paired;
       }
     }
+    // Token ve NFT ayrı kontratlarsa (Siphons gibi): aynı cüzdan, aynı isim => tek proje.
+    const twin = !force && d.deployer && d.name && Object.values(s.entities).find(x => !x[kind] && x.deployer === d.deployer && sameName(x.name, d.name));
+    if (twin) {
+      twin[kind] = addr; s.index[addr] = twin.id;
+      this.log(`eşleşti: ${twin.name} token + NFT`);
+      return twin;
+    }
     const e = {
-      id: addr, nft: null, token: null, name: d.name, symbol: d.symbol, founders: d.founders, creationTx: d.creationTx,
+      deployer: d.deployer, id: addr, nft: null, token: null, name: d.name, symbol: d.symbol, founders: d.founders, creationTx: d.creationTx,
       firstBlock: block, buyers: [], buys: 0, lastTx: null, fired: [], done: !force && d.holders > this.cfg.maxHolders,
     };
     e[kind] = addr;
@@ -116,8 +126,23 @@ export class Detector {
       if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
     }
     if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
+    if (!force && !dev && !e.done) await this.checkBigDev(e, d);
     this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
     return e;
+  }
+
+  // Projeyi çıkaran cüzdan balina mı: hazır listede mi ya da kurduğu anda bakiyesi yüksek miydi?
+  async checkBigDev(e, d) {
+    const s = this.state, a = d.deployer;
+    if (!a || !this.cfg.devWhaleWei) return;
+    const label = s.unwatch[a] ? undefined : this.cfg.bigWallets?.[a];
+    const bal = await this.chain.balance(a, d.bornBlock);
+    if (label === undefined && bal < this.cfg.devWhaleWei) return;
+    const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
+    s.launches[a] = [...past, e.firstBlock];
+    if (past.length >= 3) return; // haftada 3'ten fazla proje çıkaran seri üretici
+    e.bigDev = true;
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString() });
   }
 
   async process(from, to) {
@@ -134,7 +159,7 @@ export class Detector {
 
     const watched = Object.keys(this.state.index).filter(x => {
       const e = this.state.entities[this.state.index[x]];
-      return !e.done && (e.nft || this.cfg.watchTokens); // kapalı olan sıradan tokenlara istek harcama
+      return !e.done && (e.nft || e.bigDev || this.cfg.watchTokens); // kapalı olan sıradan tokenlara istek harcama
     });
     const logs = [];
     for (let i = 0; i < watched.length; i += 100)
@@ -278,6 +303,7 @@ export class Detector {
     if (paidWith === 'ETH' && wei < this.cfg.minPaymentWei) return null;
     const nfts = got.filter(l => l.kind === 'nft');
     return {
+      tokenAmount: got.filter(l => l.kind === 'token').reduce((s, l) => s + l.amount, 0n).toString().replace(/^0$/, ''),
       tx: g.tx, block: g.block, buyer, to: tx.to.toLowerCase(), selector: (tx.input ?? '0x').slice(0, 10),
       paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
       nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
@@ -288,10 +314,19 @@ export class Detector {
     e.buys++; e.lastTx = buy.tx;
     if (buy.nftId !== null) { e.nftId = buy.nftId; e.erc1155 = buy.erc1155; }
     if (!e.buyers.includes(buy.buyer)) e.buyers.push(buy.buyer);
-    if (!e.nft && !this.cfg.watchTokens) return;
+    const plain = !e.nft && !this.cfg.watchTokens;
+    if (plain && !(e.bigDev && buy.buyer === e.deployer)) return; // balinanın düz tokenında yalnız kendi alımı önemli
 
     const reasons = [];
     if (e.founders.includes(buy.buyer)) reasons.push('founder');
+    if (plain) {
+      if (e.fired.includes('founder')) return;
+      const market = await this.marketOf(e, buy);
+      if (market.mcap > this.cfg.maxMcapUsd) return;
+      e.fired.push('founder');
+      await this.onAlert({ entity: structuredClone(e), buy, market, reasons });
+      return;
+    }
     if (!e.fired.includes('whale')) {
       const bal = await this.chain.balance(buy.buyer) + (buy.paidWith === 'ETH' ? BigInt(buy.paid) : 0n);
       buy.balance = bal.toString();

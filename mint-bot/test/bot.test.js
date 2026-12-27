@@ -12,6 +12,8 @@ const cfg = { nftMinBuyers: 3, tokenMinBuyers: 5, whaleWei: 2n * 10n ** 18n, min
 const nft = (tx, to, id = 1, from = Z) => ({ address: NFT, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to), pad(n(id))], data: '0x' });
 const erc = (tx, from, to, address = TOK) => ({ address, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to)], data: pad(n(10n ** 18n)) });
 
+const nameHex = t => '0x' + Buffer.from(t).toString('hex').padEnd(64, '0');
+
 function setup({ logs, txs, balances = {}, calls = {}, old = [], receipts = {}, holders = 0, creator = A('f'), conf = {} }) {
   const alerts = [];
   const chain = {
@@ -131,4 +133,21 @@ test('mint yağmurunda proje başına inceleme sınırlı, kurucu kaçmaz', asyn
   logs.push(nft('0xf', DEV, 99)); txs['0xf'] = { from: DEV };
   const s = setup({ logs, txs, creator: DEV }); let asked = 0; const tx = s.det.chain.tx; s.det.chain.tx = h => { asked++; return tx(h); };
   await s.run(); assert.ok(asked <= 8); assert.deepEqual(s.alerts.map(a => a.reasons), [['founder']]);
+});
+test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', async () => {
+  const run = async o => {
+    const s = setup({ logs: [erc('0xdep', Z, POOL), erc('0xb', POOL, DEV)], txs: { '0xdep': { from: DEV }, '0xb': { from: DEV } }, creator: DEV,
+      calls: { [TOK + SEL.name]: nameHex('Siphons'), [NFT + SEL.name]: nameHex('SIPHONS') }, ...o, conf: { watchTokens: false, devWhaleWei: 2n * 10n ** 18n, market: async () => ({ mcap: 12000 }), ...o.conf } });
+    s.det.state.launches = o.launches ?? {}; s.det.chain.creation = async a => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run(); return s;
+  };
+  const rich = { balances: { [DEV]: 3n * 10n ** 18n } };
+  const a = await run(rich);
+  assert.deepEqual(a.alerts.map(x => x.reasons), [['bigdev'], ['founder']]);
+  assert.ok(render(a.alerts[0], {}, cfg).text.includes('Balina bir cüzdan yeni proje'));
+  assert.deepEqual((await run({ conf: { bigWallets: { [DEV]: 'HKT #1' } } })).alerts[0].who, 'HKT #1');
+  assert.equal((await run({})).alerts.length, 0);
+  assert.equal((await run({ ...rich, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
+  assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
+  const e = await a.det.discover(NFT, 'nft', 1e6);
+  assert.deepEqual([e.nft, e.token, Object.keys(a.det.state.entities).length], [NFT, TOK, 1]);
 });

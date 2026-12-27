@@ -84,7 +84,11 @@ export class Chain {
     }
     return this.cache.get(key);
   }
-  async balance(a) { return BigInt(await this.rpc('eth_getBalance', [a, 'latest'])); }
+  async balance(a, block) {
+    if (block) try { return BigInt(await this.rpc('eth_getBalance', [a, hex(block)])); }
+    catch (e) { if (!(e instanceof RpcError)) throw e; } // eski blok yoksa güncel bakiye
+    return BigInt(await this.rpc('eth_getBalance', [a, 'latest']));
+  }
 
   // Kontratın kurulduğu blok ve onu kuran işlem. lo bloğunda kontrat henüz yok, hi bloğunda var olmalı.
   async creation(addr, lo, hi) {
