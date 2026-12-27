@@ -56,13 +56,39 @@ export function linksFromSource(src) {
 
 async function json(uri) { try { return JSON.parse((await safeGet(uri, 2e6)).body.toString('utf8')); } catch { return null; } }
 
+// OpenSea profil sayfasından dev'in çıkardığı koleksiyon sayısı. Okunamazsa null.
+export function parseCreated(html) {
+  const s = html.replaceAll('\\"', '"');
+  let best = null;
+  for (const m of s.matchAll(/userCreatedCollections":\{"items":\[(.*?)\](?:,"nextPageCursor":(null|"[^"]*"))?/gs)) {
+    const n = new Set([...m[1].matchAll(/"slug":"([^"]+)"/g)].map(x => x[1])).size;
+    if (m[2] !== undefined && (!best || n > best.n)) best = { n, more: m[2] !== 'null' };
+  }
+  return best;
+}
+
+const createdCache = new Map();
+export async function createdBy(addr, fetchFn = fetch) {
+  const hit = createdCache.get(addr);
+  if (hit && Date.now() - hit.at < 36e5) return hit.v;
+  try {
+    const r = await fetchFn(`https://opensea.io/${addr}/created`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
+    const v = r.ok ? parseCreated(await r.text()) : null;
+    if (createdCache.size > 1000) createdCache.clear();
+    if (v) createdCache.set(addr, { at: Date.now(), v });
+    return v;
+  } catch { return null; }
+}
+
+// Seri koleksiyon basan dev'in projesi gönderilmez. Takip edilen ya da listedeki kişinin kendi projesi istisna.
+export const isSerial = (a, info, max) => !!max && !!a.entity.nft && info.created?.n > max && !a.reasons.some(r => ['manual', 'tracked', 'dev', 'bigdev'].includes(r));
+
 export async function enrich(chain, e, cfg) {
   const out = { site: null, x: null, photo: null, opensea: null, fn: null, slug: false }, main = e.nft ?? e.token;
   const idHex = e.nftId != null ? BigInt(e.nftId).toString(16).padStart(64, '0') : null;
   const get = async (a, data) => decodeString(await chain.call(a, data).catch(() => null));
-  const osHeaders = { 'x-api-key': cfg.openseaKey };
+  const osHeaders = cfg.openseaKey ? { 'x-api-key': cfg.openseaKey } : {}; // bu iki sorgu anahtarsız da çalışıyor
   const osGet = async p => {
-    if (!cfg.openseaKey) return null;
     try {
       const r = await fetch(`https://api.opensea.io/api/v2/${p}`, { headers: osHeaders, signal: AbortSignal.timeout(10000) });
       return r.ok ? await r.json() : null;
@@ -82,7 +108,11 @@ export async function enrich(chain, e, cfg) {
   ]);
   const src = linksFromSource(srcs.map(s => [s?.source_code, ...(s?.additional_sources ?? []).map(x => x.source_code)].join('\n')).join('\n'));
   out.market = mk;
-  out.site = [mk?.site, col?.project_url, cmeta?.external_link, cmeta?.external_url, meta?.external_url, src.site].map(httpUrl).find(Boolean) ?? null;
+  if (e.nft) {
+    const devs = [...new Set([col?.owner, e.deployer].filter(a => /^0x[0-9a-f]{40}$/i.test(a ?? '')).map(a => a.toLowerCase()))];
+    out.created = (await Promise.all(devs.map(a => createdBy(a)))).filter(Boolean).sort((a, b) => b.n - a.n)[0] ?? null;
+  }
+  out.site = [mk?.site, NOISE.test(col?.project_url ?? '') ? null : col?.project_url, cmeta?.external_link, cmeta?.external_url, meta?.external_url, src.site].map(httpUrl).find(Boolean) ?? null;
   out.x = mk?.x ?? src.x ?? (col?.twitter_username ? httpUrl(`https://x.com/${encodeURIComponent(col.twitter_username)}`) : null);
   if (os?.collection) { out.opensea = `https://opensea.io/collection/${encodeURIComponent(os.collection)}`; out.slug = true; }
   else if (mk?.opensea) out.opensea = mk.opensea;
@@ -158,6 +188,9 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
+  if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış${info.created.n > 5 ? ' ⚠️' : ''}`);
+  const xName = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w{1,15})\/?(?:\?.*)?$/.exec(info.x ?? '')?.[1];
+  if (xName) L.push(`𝕏 Hesabı: @${xName} (projenin yazdığı)`);
   const t = info.trust;
   if (t) L.push(`${DOT[t.level]} <b>Güven puanı: ${t.total ?? '?'}${t.total == null ? '' : '/100'}</b> · ${esc(t.verdict)}`);
   L.push('', '<b>Nereden alınır?</b>');
@@ -172,6 +205,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   const btn = (text, url) => ({ text, url });
   const rows = [
     [info.site && btn('🌐 Site', info.site), info.x ? btn('𝕏 Hesabı', info.x) : btn("𝕏'te ara", `https://x.com/search?q=${encodeURIComponent(e.token ?? e.nft)}&f=live`)],
+    [xName && btn('🌍 𝕏 hesabının ülkesi', `https://x.com/${xName}/about`)],
     [info.opensea && btn('🌊 OpenSea', info.opensea), e.token && btn('📈 DexScreener', `https://dexscreener.com/ink/${e.token}`)],
     [(b || e.lastTx) && btn('🧾 Örnek alım', `${ex}/tx/${b?.tx ?? e.lastTx}`), btn('📄 Kontrat', `${ex}/address/${e.nft ?? e.token}`)],
   ].map(r => r.filter(Boolean)).filter(r => r.length);

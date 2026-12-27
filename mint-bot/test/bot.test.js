@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg } from '../card.js';
 import { Telegram } from '../telegram.js';
@@ -188,4 +188,14 @@ test('güven puanı: açık LP ve satılamayan token yüksek puan alamaz, bilinm
   assert.ok(!cardSvg({ name: '<b>x', sub: '"', trust: score(good) }).includes('<b>'));
   const e = { nft: null, token: TOK, name: 'T', symbol: 'T', buyers: [] };
   assert.ok(render({ entity: e, reasons: ['manual'] }, { trust: score(good) }, cfg).text.includes('Güven puanı: 100/100'));
+});
+test('seri koleksiyoncu dev elenir, X ve dev geçmişi gösterilir', () => {
+  const page = k => `x{\\"userCreatedCollections\\":{\\"items\\":[${Array.from({ length: k }, (_, i) => `{\\"slug\\":\\"s${i}\\"}`)}],\\"nextPageCursor\\":null}}`;
+  assert.deepEqual([parseCreated(page(12)), parseCreated(page(0)), parseCreated('<html>')], [{ n: 12, more: false }, { n: 0, more: false }, null]);
+  const e = { nft: NFT, token: null, name: 'N', symbol: '', buyers: [1, 2, 3] }, a = reasons => ({ entity: e, reasons });
+  const bad = { created: { n: 38, more: false }, x: 'https://x.com/ornek' };
+  assert.deepEqual([isSerial(a(['buyers']), bad, 10), isSerial(a(['buyers']), { created: { n: 6 } }, 10), isSerial(a(['buyers']), { created: null }, 10), isSerial(a(['manual']), bad, 10), isSerial(a(['bigdev']), bad, 10)], [true, false, false, false, false]);
+  const r = render(a(['manual']), bad, cfg);
+  assert.ok(r.text.includes('38 koleksiyon') && r.text.includes('@ornek'));
+  assert.ok(r.buttons.flat().some(b => b.url === 'https://x.com/ornek/about'));
 });
