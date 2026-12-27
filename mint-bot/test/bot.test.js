@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
 import { render, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { score } from '../trust.js';
+import { riskCard, cardSvg } from '../card.js';
 import { Telegram } from '../telegram.js';
 
 const A = c => '0x' + c.repeat(40), pad = a => '0x' + a.slice(2).padStart(64, '0'), n = x => '0x' + BigInt(x).toString(16);
@@ -167,4 +169,18 @@ test('sonradan gelen NFT: tokenı satın alanlara bildirilir, rastgele airdrop b
   const t = render(a[0], {}, cfg).text; assert.ok(t.includes('Token alan 3 kişiye') && t.includes('Listenden alanlar'));
   assert.equal((await run({ bought: false })).length, 0);
   assert.equal((await run({ paid: false })).length, 0);
+});
+test('güven puanı: açık LP ve satılamayan token yüksek puan alamaz, bilinmeyen puan getirmez', async () => {
+  const good = { lp: 'burned', liq: 90000, buys: 200, sells: 90, top10: 20, dev: 1, owned: false, paid: true, whales: 3 };
+  assert.deepEqual([score(good).total, score(good).level], [100, 'green']);
+  assert.equal(score({ ...good, lp: 'open' }).total, 45);
+  assert.equal(score({ ...good, sells: 0 }).total, 15);
+  assert.equal(score({ ...good, liq: 500 }).total, 25);
+  assert.equal(score({ ...good, lp: null }).total, 75);
+  const early = score({ lp: null, liq: null, buys: null, sells: null, top10: null, dev: 0, owned: false, paid: false, whales: 0 });
+  assert.deepEqual([early.total, early.limit, early.rows.length], [null, null, 8]);
+  assert.equal((await riskCard({ name: '<&🐙', symbol: '', sub: '', trust: early })).body.subarray(1, 4).toString(), 'PNG');
+  assert.ok(!cardSvg({ name: '<b>x', sub: '"', trust: score(good) }).includes('<b>'));
+  const e = { nft: null, token: TOK, name: 'T', symbol: 'T', buyers: [] };
+  assert.ok(render({ entity: e, reasons: ['manual'] }, { trust: score(good) }, cfg).text.includes('Güven puanı: 100/100'));
 });

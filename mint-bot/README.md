@@ -10,6 +10,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 🔥 3 farklı kişi NFT alınca
 - 🎁 Bir projenin tokenını satın alan 3 kişiye NFT'si sonradan gelince (rastgele airdrop sayılmaz)
 - 🐋🛠 En az 2 ETH'si olan veya `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca, sonra kendi projesinden alınca
+- 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
 - 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
 - ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca
 

@@ -130,6 +130,8 @@ const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').tri
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
+
 export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, gifted, market: mk }, info, cfg) {
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
@@ -156,6 +158,8 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
+  const t = info.trust;
+  if (t) L.push(`${DOT[t.level]} <b>Güven puanı: ${t.total ?? '?'}${t.total == null ? '' : '/100'}</b> · ${esc(t.verdict)}`);
   L.push('', '<b>Nereden alınır?</b>');
   if (info.site) L.push(`1. Site: ${esc(new URL(info.site).hostname)} (alttaki 🌐 butonu)`);
   else L.push('1. Site bulunamadı. 𝕏 butonuyla ara' + (b || e.lastTx ? ', 🧾 Örnek alım butonunda alıcının ne yaptığına bak' : ''));

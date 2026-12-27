@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Chain, sleep, SEL, decodeAddr } from './chain.js';
 import { Detector, newState } from './detector.js';
+import { analyze } from './trust.js';
+import { riskCard } from './card.js';
 import { enrich, render, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
@@ -42,7 +44,7 @@ if (process.argv[2] === '--gecmis') {
   if (!(a > 0 && b >= a)) { console.error('Kullanım: node bot.js --gecmis BAŞLANGIÇ_BLOĞU BİTİŞ_BLOĞU'); process.exit(1); }
   const det = new Detector({ chain, cfg, state: newState(), log, onAlert: async al => {
     const info = await enrich(chain, al.entity, cfg), m = render(al, info, cfg);
-    console.log(`\n--- blok ${al.buy.block} | resim: ${info.photo?.type ?? 'yok'}\n${m.text}\n${m.buttons.flat().map(x => `[${x.text}] ${x.url}`).join('\n')}\n`);
+    console.log(`\n--- blok ${al.buy?.block ?? '-'} | resim: ${info.photo?.type ?? 'yok'}\n${m.text}\n${m.buttons.flat().map(x => `[${x.text}] ${x.url}`).join('\n')}\n`);
   } });
   for (let f = a; f <= b; f += 500) await det.process(f, Math.min(b, f + 499));
   process.exit(0);
@@ -78,13 +80,34 @@ async function scanLoop() {
   }
 }
 
+// Tokenı olan projede risk analizi de yapılır. Analiz takılırsa bildirim onu beklemeden gider.
+async function compose(a) {
+  const e = a.entity;
+  const [info, trust] = await Promise.all([enrich(chain, e, cfg),
+    e.token ? Promise.race([analyze(chain, e, cfg).catch(x => { log('risk analizi yapılamadı:', x.message); return null; }), sleep(25000).then(() => null)]) : null]);
+  info.trust = trust;
+  const msg = { ...render(a, info, cfg), photo: info.photo };
+  if (!trust) return [msg];
+  const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`, mcap = (info.market ?? a.market)?.mcap;
+  const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, sub: `${e.nft ? 'Token + NFT' : 'Token'}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
+    .catch(x => { log('risk kartı çizilemedi:', x.message); return null; });
+  if (!photo) return [msg];
+  // NFT'li projede NFT resmi olduğu gibi kalır, kart arkasından gelir. Düz tokenda kart bildirimin kendi görselidir.
+  return e.nft && info.photo ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
+}
+
+async function deliver(chat, a) {
+  const [first, ...rest] = await compose(a);
+  await tg.send(chat, first);
+  for (const m of rest) await tg.send(chat, m).catch(x => log('risk kartı gönderilemedi:', x.message));
+}
+
 async function sendLoop() {
   for (;;) {
     const a = owner() && state.outbox[0];
     if (!a) { await sleep(500); continue; }
     try {
-      const info = await enrich(chain, a.entity, cfg);
-      await tg.send(owner(), { ...render(a, info, cfg), photo: info.photo });
+      await deliver(owner(), a);
       log('bildirim:', a.entity.name, a.reasons.join('+'));
     } catch (e) {
       log('gönderilemedi:', e.message);
@@ -101,8 +124,7 @@ async function inspect(addr) {
   const tmp = new Detector({ chain, cfg, state: newState() });
   const e = await tmp.discover(addr, nft ? 'nft' : 'token', 0, { force: true });
   if (e.nft) e.nftId = '1';
-  const info = await enrich(chain, e, cfg);
-  return { ...render({ entity: e, reasons: ['manual'] }, info, cfg), photo: info.photo };
+  return { entity: e, reasons: ['manual'] };
 }
 
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
@@ -125,7 +147,9 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 /durum - çalışıyor muyum?
 /tokenac - sıradan tokenları da bildir (çok bildirim gelir)
 /tokenkapat - onları kapat
-/kontrol 0x... - bir kontratın özetini getir`;
+/kontrol 0x... - bir kontratın özetini ve risk kartını getir
+
+🛡 Tokenı olan her bildirimde risk kartı da gelir`;
 
 async function commandLoop() {
   let offset = 0;
@@ -164,7 +188,7 @@ async function commandLoop() {
             else { state.maxMcapUsd = cfg.maxMcapUsd = k * 1000; save(); await tg.send(id, { text: `✅ Piyasa değeri ${k}K doları geçen tokenlar bildirilmeyecek.` }); }
           } else if (cmd === '/kontrol') {
             if (!/^0x[0-9a-f]{40}$/i.test(arg ?? '')) await tg.send(id, { text: 'Şöyle yaz: /kontrol 0xKontratAdresi' });
-            else await tg.send(id, await inspect(arg));
+            else await deliver(id, await inspect(arg));
           } else await tg.send(id, { text: HELP });
         } catch (e) { log('komut hatası:', e.message); await tg.send(id, { text: 'Olmadı: ' + esc(e.message) }).catch(() => {}); }
       }
