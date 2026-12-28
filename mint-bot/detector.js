@@ -6,6 +6,10 @@ const ZERO_ADDR = '0x' + '0'.repeat(40);
 
 export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {} });
 
+const APP_ROUTERS = new Set(['0x836b336fca26913176efc45a5a6e5e72cd7bd13b', '0xa834e70303322d86e5dae95ee47e9c6a073d9812', '0x0729e2a4716d9f7dd17858d5d504426d228697f7']);
+const SWAPS = new Set(['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822']); // Uniswap v4, v3, v2
+// "İsim (12K takipçi), …" etiketli cüzdanlarda aynı kişinin birkaç cüzdanı tek kişi sayılır.
+const personOf = (a, label) => /^(.+?) \(\d+K? takipçi\)/.exec(label ?? '')?.[1] ?? a;
 const plainName = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const sameName = (a, b) => plainName(a) !== '' && plainName(a) === plainName(b);
 
@@ -235,7 +239,7 @@ export class Detector {
       for (const a of [hit.entity.nft, hit.entity.token]) if (a) s.seen[`${g.to}:${a}`] = g.block;
       if (buy.nftId !== null) Object.assign(hit.entity, { nftId: buy.nftId, erc1155: buy.erc1155 });
       if (!s.watch[g.to] && !hit.wallets.includes(g.to)) hit.wallets.push(g.to);
-      const person = s.watch[g.to], many = !hit.sent && hit.wallets.length >= this.cfg.bigMinWallets;
+      const person = s.watch[g.to], many = !hit.sent && new Set(hit.wallets.map(a => personOf(a, big[a]))).size >= this.cfg.bigMinWallets;
       if (!person && !many) continue;
       const market = await this.marketOf(hit.entity, buy);
       if (market.mcap > this.cfg.maxMcapUsd) { // uçmuş: bir daha bakma
@@ -278,9 +282,10 @@ export class Detector {
     if (!tx?.to || out.some(l => l.address === g.address)) return null;
     const own = tx.from.toLowerCase() === g.to ? BigInt(tx.value) : 0n;
     const pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]);
-    if (own < this.cfg.minPaymentWei && !pay) return null; // hediye, airdrop veya spam
-    const paidWith = own >= this.cfg.minPaymentWei ? 'ETH' : this.cfg.payTokens[pay.address];
-    const wei = paidWith === 'ETH' ? own : out.filter(l => l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
+    const app = own < this.cfg.minPaymentWei && !pay ? this.appPayment(g, tx, rc, moves) : null;
+    if (own < this.cfg.minPaymentWei && !pay && !app) return null; // hediye, airdrop veya spam
+    const paidWith = app ? app.symbol : own >= this.cfg.minPaymentWei ? 'ETH' : this.cfg.payTokens[pay.address];
+    const wei = app ? app.amount : paidWith === 'ETH' ? own : out.filter(l => l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
     const nfts = moves.filter(l => l.kind === 'nft' && l.address === g.address && l.to === g.to);
     const tokens = moves.filter(l => l.kind === 'token' && l.address === g.address && l.to === g.to);
     return {
@@ -288,6 +293,19 @@ export class Detector {
       tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
       nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
+  }
+
+  // fomo ve pump gibi uygulamalarda para başka ağdan ödenir: uygulama takası yapıp tokenı cüzdana yollar, cüzdandan ödeme çıkmaz.
+  // Hediyeden farkı: bilinen uygulama kontratı, gerçek havuz takası, anlamlı ödeme ve tek alıcı (toplu dağıtım değil).
+  appPayment(g, tx, rc, moves) {
+    if (g.kind !== 'token' || !APP_ROUTERS.has(tx.to.toLowerCase()) || !(rc?.logs ?? []).some(l => SWAPS.has(l.topics[0]))) return null;
+    if (new Set(moves.filter(l => l.address === g.address).map(l => l.to)).size > 6) return null;
+    let best = null;
+    for (const l of moves) {
+      const symbol = this.cfg.payTokens[l.address], min = symbol === 'WETH' ? 10n ** 16n : 15n * 10n ** 6n; // ~15 dolar altı sayılmaz
+      if (symbol && l.kind === 'token' && l.amount >= min && (!best || (symbol === best.symbol ? l.amount > best.amount : best.symbol === 'WETH'))) best = { symbol, amount: l.amount };
+    }
+    return best;
   }
 
   // Token + NFT projede, token hareketi olmayan işlemle cüzdanlara basılan NFT'ler (Siphons gibi sonradan dağıtım).
