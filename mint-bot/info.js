@@ -160,9 +160,11 @@ const clean = (s, n) => esc([...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').tri
 export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))); };
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, market: mk }, info, cfg) {
+  if (prev) info = { ...info, site: info.site ?? prev.site, x: info.x ?? prev.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
@@ -171,20 +173,21 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
     bigdev: wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]));
   if (b) {
-    const amount = b.paidWith === 'ETH' || b.paidWith === 'WETH' ? eth(b.paid) : String(Number(b.paid) / 1e6);
+    const amount = b.paidUsd ? (Number(b.paid) / 10 ** b.paidDec).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : b.paidWith === 'ETH' || b.paidWith === 'WETH' ? eth(b.paid) : String(Number(b.paid) / 1e6);
     const free = b.nftCount > 1 && b.paidWith === 'ETH' ? ` (tanesi ~${eth(BigInt(b.paid) / BigInt(b.nftCount))})` : '';
-    L.push(`💰 Son alım: ${amount} ${b.paidWith}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
+    L.push(`💰 Son alım: ${amount} ${esc(b.paidWith)}${b.paidUsd ? ` (~$${Math.round(b.paidUsd).toLocaleString('tr-TR')})` : ''}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
     L.push(`👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   }
   if (gifted && big?.length) L.push('🐳 Listenden alanlar:');
   for (const [a, label] of (big ?? []).slice(0, 5)) L.push(`• <a href="${ex}/address/${a}">${short(a)}</a> ${clean(label, 40)}`);
-  const m = info.market ?? mk, usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
+  const m = info.market ?? mk;
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);

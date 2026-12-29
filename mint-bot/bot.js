@@ -33,6 +33,7 @@ const cfg = {
   devMinUsd: num('DEV_MIN_USD', 200000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
+  makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
     '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },
@@ -149,6 +150,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
+🧬 tutmuş bir projenin ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
 🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 

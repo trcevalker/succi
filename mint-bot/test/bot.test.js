@@ -227,3 +227,28 @@ test('SeaDrop mintleri hiçbir yoldan bildirilmez; tokenı varsa ve ayar açıks
   const m = { logs: [nft('0x1', A('1')), erc('0x2', Z, POOL)], txs: { '0x1': { from: A('1') }, '0x2': { from: A('f') } } };
   assert.deepEqual(await run({ ...m, calls: { ...sea, [NFT + SEL.name]: nameHex('Ayni'), [TOK + SEL.name]: nameHex('Ayni') }, conf: { bigWallets: { [A('f')]: 'HKT #1' } } }), ['bigdev']);
 });
+test('projenin istediği başka tokenla ödenen mint sayılır, değersiz token sayılmaz', async () => {
+  const P = A('6'), m = mints(3), receipts = {}, calls = { [P + SEL.decimals]: pad(n(18)), [P + SEL.symbol]: nameHex('MNTA') };
+  for (const [h, t] of Object.entries(m.txs)) { t.value = '0x0'; receipts[h] = [{ ...erc(h, t.from, POOL, P), data: pad(n(50000n * 10n ** 18n)) }]; }
+  const go = async mk => { const s = setup({ ...m, receipts, calls, conf: { market: async a => a === P ? mk : null } }); await s.run(); return s.alerts; };
+  const [a] = await go({ price: 0.0002, liq: 60000 });
+  assert.deepEqual([a.reasons, a.buy.paidWith, Math.round(a.buy.paidUsd)], [['buyers'], 'MNTA', 10]);
+  assert.match(render(a, {}, cfg).text, /50\.000 MNTA \(~\$10\) → 1 NFT/);
+  for (const mk of [null, { price: 0.0002, liq: 500 }, { price: 1e-9, liq: 60000 }]) assert.equal((await go(mk)).length, 0);
+});
+test('tutmuş tokenın ekibi yeni NFT/404 kurunca mint beklenmeden bildirilir', async () => {
+  const OLD = A('6'), mk = { mcap: 224000, liq: 60000, price: 1, site: 'https://manta.example/' }, one = { logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: A('f') } } };
+  const pair = { [NFT + SEL.baseERC20]: pad(TOK), [TOK + SEL.mirrorERC721]: pad(NFT), [OLD + SEL.symbol]: nameHex('MNTA') };
+  const go = async ({ calls = pair, m = mk, makers = { [A('f')]: [OLD] } } = {}) => { const s = setup({ ...one, calls, conf: { makers, market: async a => a === OLD ? m : null } }); await s.run(); return s; };
+  const s = await go(), [a] = s.alerts;
+  assert.deepEqual(s.alerts.map(x => x.reasons), [['sequel']]);
+  const t = render(a, {}, cfg);
+  assert.match(t.text, /MNTA ekibi yeni Token \+ NFT kurdu/); assert.match(t.text, /\$224K/); assert.ok(t.buttons.flat().some(b => b.url === mk.site));
+  assert.equal((await go({ calls: {} })).alerts.length, 0); // düz token
+  assert.equal((await go({ m: { ...mk, mcap: 9000 } })).alerts.length, 0);
+  assert.equal((await go({ makers: { [A('f')]: Array.from({ length: 6 }, (_, i) => A(String(i))) } })).alerts.length, 0);
+  // bot eski projeyi unuturken tutmuşsa ekibini hatırlar
+  const p = await go({ makers: {}, calls: { ...pair, [OLD + SEL.decimals]: pad(n(18)) } }); assert.equal(p.alerts.length, 0);
+  p.det.state.entities[TOK].token = OLD; await p.det.prune(1e7);
+  assert.deepEqual(p.det.state.makers, { [A('f')]: [OLD] });
+});

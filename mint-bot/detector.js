@@ -4,7 +4,7 @@ import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40);
 
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {} });
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {} });
 
 const APP_ROUTERS = new Set(['0x836b336fca26913176efc45a5a6e5e72cd7bd13b', '0xa834e70303322d86e5dae95ee47e9c6a073d9812', '0x0729e2a4716d9f7dd17858d5d504426d228697f7']);
 const SWAPS = new Set(['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822']); // Uniswap v4, v3, v2
@@ -35,7 +35,7 @@ export function parseLog(l) {
 }
 
 export class Detector {
-  constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log, young: new Set() }); }
+  constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log, young: new Set(), prices: new Map() }); }
 
   // Mint yeri OpenSea (SeaDrop) olan NFT'ler bildirilmez (SEADROP=1 açar). Tokenı da varsa yalnız token tarafı sayılır.
   async muted(e, kind) {
@@ -124,6 +124,7 @@ export class Detector {
     if (twin) {
       twin[kind] = addr; s.index[addr] = twin.id;
       this.log(`eşleşti: ${twin.name} token + NFT`);
+      if (kind === 'nft') await this.checkSequel(twin, d); // tokenı önce, NFT'si sonra çıkmış
       if (twin.seadrop) await this.announce(twin, d); // NFT'si SeaDrop diye susulmuştu, tokenı çıkınca proje oldu
       return twin;
     }
@@ -148,7 +149,28 @@ export class Detector {
   async announce(e, d) {
     const dev = this.state.watch[d.deployer];
     if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
-    else if (!e.done) await this.checkBigDev(e, d);
+    else if (!e.done && !await this.checkSequel(e, d)) await this.checkBigDev(e, d);
+  }
+
+  // Tutmuş bir tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (MNTA'nın ekibi => Mantas of the Deep).
+  async checkSequel(e, d) {
+    const s = this.state, a = d.deployer;
+    if (!a || !e.nft || e.sequel || await this.muted(e)) return false;
+    const mine = Object.values(s.entities).filter(x => x.deployer === a && x.token && x !== e).map(x => x.token);
+    const tokens = [...new Set([...(this.cfg.makers?.[a] ?? []), ...(s.makers[a] ?? []), ...mine])].filter(t => t !== e.token);
+    if (!tokens.length || tokens.length > 5) return false; // çok token basan cüzdan ekip değildir
+    let prev = null;
+    for (const t of tokens) {
+      const m = await this.cfg.market?.(t);
+      if (m?.mcap >= 50000 && m.liq >= 10000 && !(prev?.mcap >= m.mcap)) prev = { address: t, mcap: m.mcap, site: m.site ?? null, x: m.x ?? null };
+    }
+    const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
+    if (!prev || past.length >= 3) return false;
+    s.launches[a] = [...past, e.firstBlock];
+    e.sequel = true;
+    prev.symbol = decodeString(await this.chain.call(prev.address, SEL.symbol));
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['sequel'], wallet: a, prev });
+    return true;
   }
 
   // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
@@ -180,7 +202,7 @@ export class Detector {
     for (const l of [...a, ...b].map(parseLog)) if (l && !fresh.has(l.address)) fresh.set(l.address, l);
     // Sırayla: aynı ikilinin iki yarısı aynı anda işlenirse iki ayrı proje açılırdı.
     for (const l of fresh.values()) await this.discover(l.address, l.kind, l.block);
-    this.prune(to);
+    await this.prune(to);
 
     const watched = Object.keys(this.state.index).filter(x => {
       const e = this.state.entities[this.state.index[x]];
@@ -282,7 +304,7 @@ export class Detector {
     const m = (e.token && await this.cfg.market?.(e.token)) || {};
     if (m.mcap || !e.token || !buy.tokenAmount) return m;
     const supply = await this.chain.call(e.token, SEL.totalSupply).catch(() => null);
-    const usd = buy.paidWith === 'ETH' || buy.paidWith === 'WETH' ? Number(buy.paid) / 1e18 * (await this.cfg.ethUsd?.() ?? 0) : Number(buy.paid) / 1e6;
+    const usd = buy.paidUsd ? buy.paidUsd : buy.paidWith === 'ETH' || buy.paidWith === 'WETH' ? Number(buy.paid) / 1e18 * (await this.cfg.ethUsd?.() ?? 0) : Number(buy.paid) / 1e6;
     if (supply && supply.length === 66 && usd) m.mcap = usd * Number(BigInt(supply)) / Number(buy.tokenAmount);
     return m;
   }
@@ -299,7 +321,8 @@ export class Detector {
     if (!tx?.to || out.some(l => l.address === g.address)) return null;
     const own = tx.from.toLowerCase() === g.to ? BigInt(tx.value) : 0n;
     const pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]);
-    const app = own < this.cfg.minPaymentWei && !pay ? this.appPayment(g, tx, rc, moves) : null;
+    const app = own < this.cfg.minPaymentWei && !pay
+      ? this.appPayment(g, tx, rc, moves) ?? await this.altPayment(g.to, moves, [g.address]) : null;
     if (own < this.cfg.minPaymentWei && !pay && !app) return null; // hediye, airdrop veya spam
     const paidWith = app ? app.symbol : own >= this.cfg.minPaymentWei ? 'ETH' : this.cfg.payTokens[pay.address];
     const wei = app ? app.amount : paidWith === 'ETH' ? own : out.filter(l => l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
@@ -307,9 +330,37 @@ export class Detector {
     const tokens = moves.filter(l => l.kind === 'token' && l.address === g.address && l.to === g.to);
     return {
       tokenAmount: tokens.reduce((x, l) => x + l.amount, 0n).toString().replace(/^0$/, ''),
+      ...(app?.usd && { paidDec: app.dec, paidUsd: app.usd }),
       tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
       nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
+  }
+
+  // Bazı projeler kendi tokenıyla mintlenir (Mantas: 50.000 MNTA). Ödenen token gerçekten alınıp satılıyorsa ödeme sayılır.
+  async altPayment(buyer, moves, own) {
+    const sent = new Map();
+    for (const l of moves) if (l?.kind === 'token' && l.from === buyer && l.amount > 0n && !own.includes(l.address)) sent.set(l.address, (sent.get(l.address) ?? 0n) + l.amount);
+    let best = null;
+    for (const [a, amount] of [...sent].slice(0, 4)) {
+      const t = await this.payable(a), usd = t && Number(amount) / 10 ** t.dec * t.price;
+      if (usd >= 1 && !(best?.usd >= usd)) best = { amount, symbol: t.symbol, dec: t.dec, usd };
+    }
+    return best;
+  }
+
+  // Havuzunda en az 10.000 dolar olan token. Sonuç 10 dakika, olumsuzsa 1 dakika saklanır.
+  async payable(a) {
+    const c = this.prices.get(a);
+    if (c && Date.now() - c.at < (c.v ? 6e5 : 6e4)) return c.v;
+    const m = await this.cfg.market?.(a);
+    let v = null;
+    if (m?.liq >= 10000 && m.price > 0) {
+      const [dec, symbol] = await Promise.all([this.chain.call(a, SEL.decimals), this.chain.call(a, SEL.symbol)]);
+      if (dec?.length === 66 && BigInt(dec) <= 36n) v = { price: m.price, dec: Number(BigInt(dec)), symbol: decodeString(symbol).slice(0, 12) || 'token' };
+    }
+    if (this.prices.size > 2000) this.prices.clear();
+    this.prices.set(a, { at: Date.now(), v });
+    return v;
   }
 
   // fomo ve pump gibi uygulamalarda para başka ağdan ödenir: uygulama takası yapıp tokenı cüzdana yollar, cüzdandan ödeme çıkmaz.
@@ -380,20 +431,25 @@ export class Detector {
     if (g.logs.some(l => l.from === buyer)) return null; // satış, transfer veya likidite ekleme
     const got = g.logs.filter(l => l.to === buyer || (l.kind === 'nft' && l.from === ZERO_ADDR));
     if (!got.length) return null;
-    let wei = BigInt(tx.value), paidWith = 'ETH';
+    let wei = BigInt(tx.value), paidWith = 'ETH', alt = null;
     if (wei === 0n) {
       const rc = await this.chain.receipt(g.tx);
       for (const l of rc?.logs ?? []) {
         const p = parseLog(l), pay = p?.kind === 'token' && this.cfg.payTokens[p.address];
         if (pay && p.from === buyer && p.amount > 0n) { wei += p.amount; paidWith = pay; }
       }
-      if (wei === 0n) return null;
+      if (wei === 0n) {
+        alt = await this.altPayment(buyer, (rc?.logs ?? []).map(parseLog), [e.nft, e.token]);
+        if (!alt) return null;
+        [wei, paidWith] = [alt.amount, alt.symbol];
+      }
     }
     if (paidWith === 'ETH' && wei < this.cfg.minPaymentWei) return null;
     const nfts = got.filter(l => l.kind === 'nft');
     return {
       tokenAmount: got.filter(l => l.kind === 'token').reduce((s, l) => s + l.amount, 0n).toString().replace(/^0$/, ''),
       tx: g.tx, block: g.block, buyer, to: tx.to.toLowerCase(), selector: (tx.input ?? '0x').slice(0, 10),
+      ...(alt && { paidDec: alt.dec, paidUsd: alt.usd }),
       paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
       nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
@@ -430,9 +486,14 @@ export class Detector {
     if (e.fired.length === 3 || e.buyers.length >= this.cfg.maxEarlyBuyers) e.done = true;
   }
 
-  prune(block) {
+  async prune(block) {
     const s = this.state, limit = block - this.cfg.maxAgeHours * BLOCKS_PER_HOUR;
+    let n = 0;
     for (const e of Object.values(s.entities)) if (e.firstBlock < limit) {
+      if (e.token && e.deployer) { // tutmuşsa kimin çıkardığı hatırlanır
+        if (++n > 20) break; // gerisi sonraki turda
+        if (await this.payable(e.token)) s.makers[e.deployer] = [...new Set([...(s.makers[e.deployer] ?? []), e.token])];
+      }
       delete s.entities[e.id];
       for (const a of [e.nft, e.token]) if (a) { delete s.index[a]; s.old[a] = block; }
     }
