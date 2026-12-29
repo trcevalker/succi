@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, parseCreated, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
 import { Telegram } from '../telegram.js';
@@ -194,6 +194,9 @@ test('dev geçmişi gösterilir', () => {
   assert.deepEqual([parseCreated(page(12)), parseCreated(page(0)), parseCreated('<html>')], [{ n: 12, more: false }, { n: 0, more: false }, null]);
   const e = { nft: NFT, token: null, name: 'N', symbol: '', buyers: [1, 2, 3] }, a = reasons => ({ entity: e, reasons });
   const bad = { created: { n: 38, more: false }, x: 'https://x.com/ornek' };
+  const ser = (n, ...r) => isSerial(a(r), { created: n == null ? null : { n } }, 10);
+  assert.deepEqual([ser(23, 'founder'), ser(11, 'buyers'), ser(11, 'big'), ser(11, 'sequel'), ser(10, 'founder'), ser(null, 'buyers')], [true, true, true, true, false, false]);
+  assert.deepEqual(['manual', 'tracked', 'dev', 'bigdev'].map(r => ser(23, r)), [false, false, false, false]);
   const r = render(a(['manual']), bad, cfg);
   assert.ok(r.text.includes('38 koleksiyon'));
 });

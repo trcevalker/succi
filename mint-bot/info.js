@@ -80,6 +80,9 @@ export async function createdBy(addr, fetchFn = fetch) {
   } catch { return null; }
 }
 
+// Seri koleksiyon basan dev'in projesi gönderilmez. Takip edilen ya da listedeki kişinin kendi projesi istisna.
+export const isSerial = (a, info, max) => !!max && !!a.entity.nft && info.created?.n > max && !a.reasons.some(r => ['manual', 'tracked', 'dev', 'bigdev'].includes(r));
+
 export async function enrich(chain, e, cfg) {
   const out = { site: null, x: null, photo: null, opensea: null, fn: null, slug: false }, main = e.nft ?? e.token;
   const idHex = e.nftId != null ? BigInt(e.nftId).toString(16).padStart(64, '0') : null;
