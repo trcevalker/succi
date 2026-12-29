@@ -145,6 +145,7 @@ export class Detector {
 
   // Yalnız kontratı gerçekten kuran cüzdana bakılır; owner() herkesin adresini gösterebilir.
   async announce(e, d) {
+    if (this.isAlarm(d.deployer)) return this.checkBigDev(e, d);
     const dev = this.state.watch[d.deployer];
     if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
     else if (!e.done && !await this.checkSequel(e, d)) await this.checkBigDev(e, d);
@@ -173,6 +174,8 @@ export class Detector {
 
   // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
   listed(a) { return a && !this.state.unwatch[a] ? this.cfg.bigWallets?.[a] : undefined; }
+  // Listedeki, varlığı 5.000 doların üstündeki cüzdan (values.json) proje çıkarırsa kırmızı alarm verilir.
+  isAlarm(a) { return !!this.listed(a) && (this.cfg.walletUsd?.[a] ?? Infinity) >= (this.cfg.alarmMinUsd ?? 5000); }
   async checkBigDev(e, d) {
     const s = this.state, a = d.deployer;
     const label = this.listed(a);
@@ -185,9 +188,10 @@ export class Detector {
     const bal = await this.chain.balance(a, d.bornBlock);
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     s.launches[a] = [...past, e.firstBlock];
-    if (past.length >= 3) return; // haftada 3'ten fazla proje çıkaran seri üretici
+    const alarm = this.isAlarm(a);
+    if (past.length >= 3 && !alarm) return; // haftada 3'ten fazla proje çıkaran seri üretici
     e.bigDev = label ? 'list' : 'rich';
-    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth });
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth, ...(alarm && { alarm: true, worth: this.cfg.walletUsd?.[a] }) });
   }
 
   async process(from, to) {

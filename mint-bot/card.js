@@ -34,8 +34,27 @@ ${g == null ? '' : `<path d="M ${at(g * 1.8, 256)} L ${at(g * 1.8 - 5, 214)} L $
 <text x="540" y="1299" font-size="25" fill="#7d8496" text-anchor="middle">Otomatik kontrol. Kazanç garantisi değildir.</text></svg>`;
 }
 
-export async function riskCard(o) {
+// Listedeki büyük cüzdan proje çıkarınca gönderilen kırmızı alarm görseli.
+export function alarmSvg({ name, symbol, title, who, worth, photo }) {
+  const pic = photo && /^image\/(png|jpe?g|webp|gif)$/.test(photo.type) ? `data:${photo.type};base64,${Buffer.from(photo.body).toString('base64')}` : null;
+  const n = cut(name, 22) || cut(symbol, 12) || 'İsimsiz proje', tag = cut(symbol, 12), w = cut(who, 34);
+  const tape = y => `<g transform="translate(0 ${y})"><rect width="1080" height="70" fill="#ffd02e"/>${Array.from({ length: 11 }, (_, i) => `<path d="M${i * 108 - 40} 70 L${i * 108 + 14} 0 H${i * 108 + 68} L${i * 108 + 14} 70 Z" fill="#14060a"/>`).join('')}</g>`;
+  const siren = X => `<g transform="translate(${X} 215)"><g stroke="#fff" stroke-width="12" stroke-linecap="round"><path d="M0 -92 V-120 M-72 -62 L-94 -84 M72 -62 L94 -84 M-98 0 H-126 M98 0 H126"/></g><path d="M-58 44 V-4 A58 58 0 0 1 58 -4 V44 Z" fill="#fff"/><rect x="-78" y="50" width="156" height="30" rx="10" fill="#fff"/><circle cy="6" r="20" fill="#e4002b"/></g>`;
+  const top = pic ? 750 : 610;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1080" viewBox="0 0 1080 1080" font-family="Inter" font-weight="600" text-anchor="middle">
+<defs><clipPath id="p"><rect x="425" y="488" width="230" height="230" rx="40"/></clipPath></defs><rect width="1080" height="1080" fill="#e4002b"/>${tape(0)}${tape(1010)}${siren(170)}${siren(910)}
+<text x="540" y="195" font-size="64" font-weight="800" fill="#fff">KIRMIZI</text><text x="540" y="270" font-size="64" font-weight="800" fill="#fff">ALARM</text>
+<rect x="40" y="335" width="1000" height="130" rx="26" fill="#fff"/><text x="540" y="423" font-size="${title.length > 20 ? 62 : 74}" font-weight="800" fill="#e4002b">${x(title)}!</text>
+${pic ? `<image clip-path="url(#p)" x="425" y="488" width="230" height="230" preserveAspectRatio="xMidYMid slice" xlink:href="${pic}"/><rect x="425" y="488" width="230" height="230" rx="40" fill="none" stroke="#fff" stroke-width="8"/>` : ''}
+<text x="540" y="${top + 50}" font-size="${n.length > 16 ? 62 : pic ? 70 : 100}" font-weight="800" fill="#fff">${x(n)}</text>${tag && !pic ? `<text x="540" y="${top + 125}" font-size="46" fill="#ffd9df">${x(tag)}</text>` : ''}
+<rect x="40" y="845" width="1000" height="140" rx="26" fill="#14060a"/><text x="540" y="905" font-size="${w.length > 24 ? 36 : 46}" font-weight="800" fill="#fff">${x(w)}</text>
+<text x="540" y="959" font-size="34" fill="#ffd02e">${worth ? x(`Ink'te yaklaşık ${worth} varlığı var`) : 'Listendeki büyük cüzdan'}</text></svg>`;
+}
+
+const png = async svg => {
   const { Resvg } = await import('@resvg/resvg-js');
   const opt = { font: { fontFiles: [font('Inter_600SemiBold'), font('Inter_800ExtraBold')], loadSystemFonts: false, defaultFontFamily: 'Inter' } };
-  return { type: 'image/png', body: new Resvg(cardSvg(o), opt).render().asPng() };
-}
+  return { type: 'image/png', body: new Resvg(svg, opt).render().asPng() };
+};
+export const riskCard = async o => png(cardSvg(o));
+export const alarmCard = async o => png(alarmSvg(o));

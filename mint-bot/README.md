@@ -8,7 +8,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 👑 Kurucu cüzdan ücretli alım yapınca
 - 🔥 3 farklı kişi NFT alınca
 - 🎁 Bir projenin tokenını satın alan 3 kişiye NFT'si sonradan gelince (rastgele airdrop sayılmaz)
-- 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca, sonra kendi projesinden alınca
+- 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca (`values.json`'a göre 5.000 dolar üstü varlığı olanlarda 🔴 kırmızı alarm görseli), sonra kendi projesinden alınca
 - 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
 - 💎🛠 Listede olmasa da Ink'te 200 bin dolardan fazla varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
 - 🧬 Tutmuş tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (`makers.json` + botun kendi gördükleri)

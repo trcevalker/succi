@@ -4,8 +4,8 @@ import { Chain, sleep, SEL, decodeAddr } from './chain.js';
 import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
-import { riskCard } from './card.js';
-import { enrich, render, esc, eth, market, ethUsdPrice } from './info.js';
+import { riskCard, alarmCard } from './card.js';
+import { enrich, render, ALARM, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -33,6 +33,7 @@ const cfg = {
   devMinUsd: num('DEV_MIN_USD', 200000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
+  walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
@@ -92,13 +93,16 @@ async function compose(a) {
     e.token ? Promise.race([analyze(chain, e, cfg).catch(x => { log('risk analizi yapılamadı:', x.message); return null; }), sleep(25000).then(() => null)]) : null]);
   info.trust = trust;
   const msg = { ...render(a, info, cfg), photo: info.photo };
+  const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`;
+  if (a.alarm) msg.photo = await alarmCard({ name: e.name, symbol: e.symbol, photo: info.photo, who: a.who, worth: a.worth && usd(a.worth), title: ALARM[e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token'] })
+    .catch(x => { log('alarm görseli çizilemedi:', x.message); return info.photo; });
   if (!trust) return [msg];
-  const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`, mcap = (info.market ?? a.market)?.mcap;
+  const mcap = (info.market ?? a.market)?.mcap;
   const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, sub: `${e.nft ? 'Token + NFT' : 'Token'}${a.buy?.via && a.buy.nftCount ? ` · ${a.buy.paidWith} ${a.buy.via.burn ? 'yakımıyla' : 'ile'} mint` : ''}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
     .catch(x => { log('risk kartı çizilemedi:', x.message); return null; });
   if (!photo) return [msg];
   // NFT'li projede NFT resmi olduğu gibi kalır, kart arkasından gelir. Düz tokenda kart bildirimin kendi görselidir.
-  return e.nft && info.photo ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
+  return a.alarm || (e.nft && info.photo) ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
 }
 
 async function deliver(chat, a, thread, msgs) {
@@ -140,7 +144,7 @@ async function inspect(addr) {
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi listedeki top 5 sahiplerinden biri ya da ${cfg.bigMinWallets} büyük cüzdan alınca
-🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca, sonra kendi projesinden alınca
+🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca (5K dolar üstü varlığı olanlarda 🔴 KIRMIZI ALARM), sonra kendi projesinden alınca
 💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 

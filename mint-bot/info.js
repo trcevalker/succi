@@ -158,9 +158,10 @@ export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 10
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
+export const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, market: mk }, info, cfg) {
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
@@ -174,6 +175,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];
+  if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${ALARM[kind]}!</b> 🔴`, `🐋 <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));
   if (b) {

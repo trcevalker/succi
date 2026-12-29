@@ -4,7 +4,7 @@ import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
 import { render, parseCreated, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { score } from '../trust.js';
-import { riskCard, cardSvg } from '../card.js';
+import { riskCard, cardSvg, alarmCard } from '../card.js';
 import { Telegram } from '../telegram.js';
 
 const A = c => '0x' + c.repeat(40), pad = a => '0x' + a.slice(2).padStart(64, '0'), n = x => '0x' + BigInt(x).toString(16);
@@ -148,7 +148,7 @@ test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', asy
   assert.ok(render(a.alerts[0], {}, cfg).text.includes('Listendeki büyük cüzdan yeni proje'));
   assert.equal(a.alerts[0].who, 'HKT #1');
   assert.equal((await run({ ...rich, conf: { bigWallets: {} } })).alerts.length, 0); // zengin ama listede değil
-  assert.equal((await run({ ...rich, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
+  assert.equal((await run({ ...rich, conf: { walletUsd: { [DEV]: 900 } }, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
   assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
   const usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 200000, wealth: async () => v } });
   assert.equal((await usd(199000)).alerts.length, 0);
@@ -250,4 +250,19 @@ test('top 5 sahibi tek başına yeter, 6-10 arası için iki cüzdan gerekir', a
   for (const l of ['HKT #6', 'HKT #10', 'HKT #50']) assert.equal((await go(l)).length, 0, l);
   assert.equal((await go('HKT #6', 'WIRED #9')).length, 1);
   assert.equal((await go('HKT #1', 'WIRED #2')).length, 1); // aynı proje ikinci kez gelmez
+});
+test('listedeki 5K üstü cüzdan token ya da NFT basınca kırmızı alarm', async () => {
+  const go = async (o = {}, conf = {}) => { const s = setup({ logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: DEV } }, creator: DEV, ...o, conf: { watchTokens: false, bigWallets: { [DEV]: 'HKT #1' }, walletUsd: { [DEV]: 612000 }, ...conf } }); Object.assign(s.det.state, o.state ?? {}); await s.run(); return s.alerts; };
+  const [a, ...more] = await go(); assert.equal(more.length, 0);
+  assert.match(render(a, {}, cfg).text, /KIRMIZI ALARM: BALİNA TOKEN BASTI![^]*HKT #1[^]*\$612K/);
+  const nftOnly = { logs: [nft('0x1', POOL)] };
+  assert.match(render((await go(nftOnly))[0], {}, cfg).text, /BALİNA NFT BASTI/);
+  assert.ok((await go({ state: { launches: { [DEV]: [999000, 999001, 999002] } } }))[0].alarm); // sık çıkarsa da
+  assert.deepEqual((await go({ state: { watch: { [DEV]: 'Ultrapara' } } })).map(x => [x.reasons, x.alarm]), [[['bigdev'], true]]);
+  const low = await go({}, { walletUsd: { [DEV]: 4200 } });
+  assert.deepEqual(low.map(x => [x.reasons, x.alarm]), [[['bigdev'], undefined]]);
+  assert.ok(!render(low[0], {}, cfg).text.includes('KIRMIZI ALARM'));
+  assert.equal((await go({}, { bigWallets: {} })).length, 0); // listede değil
+  assert.equal((await go({ ...nftOnly, calls: { [NFT + SEL.isSeaDrop]: pad(n(1)) } })).length, 0); // OpenSea minti
+  assert.equal((await alarmCard({ name: 'Siphons', symbol: 'SIPHON', who: 'HKT #1', worth: '$612K', title: 'BALİNA TOKEN BASTI' })).body.subarray(1, 4).toString(), 'PNG');
 });
