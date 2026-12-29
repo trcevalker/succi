@@ -35,6 +35,7 @@ const cfg = {
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
+  quiet: JSON.parse(readFileSync(new URL('quiet.json', import.meta.url), 'utf8')), // alımı bildirilmeyen, yalnız çıkardığı proje bildirilenler
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
@@ -149,6 +150,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi listedeki top 5 sahiplerinden biri ya da ${cfg.bigMinWallets} büyük cüzdan alınca
 🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca (5K dolar üstü varlığı olanlarda 🔴 KIRMIZI ALARM), sonra kendi projesinden alınca
+🔕 Alımları başarısız çıkan ${cfg.quiet.length} cüzdanın alımını saymam, token basarlarsa haber veririm
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
 💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.

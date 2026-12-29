@@ -11,6 +11,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca (`values.json`'a göre 5.000 dolar üstü varlığı olanlarda 🔴 kırmızı alarm görseli), sonra kendi projesinden alınca
 - 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
 - 💎🛠 Listede olmasa da Ink'te 200 bin dolardan fazla varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
+- 🔕 `quiet.json`'daki cüzdanların alımları sayılmaz, yalnız çıkardıkları projeler bildirilir.
 - ⏳ `teams.json`'daki, token çıkarması beklenen ekipler proje çıkarınca kırmızı alarm gelir. Alımları büyük cüzdan sayılmaz.
 - 🧬 Tutmuş tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (`makers.json` + botun kendi gördükleri)
 - 💰 Projenin kendi istediği tokenla (yakarak) yapılan mintler de ödeme sayılır; o token en az 50.000 dolar değerde (`TEAM_MIN_MCAP`), havuzunda en az 10.000 dolar olmalı

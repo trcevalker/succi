@@ -277,3 +277,13 @@ test('token beklenen ekip çıkarınca kırmızı alarm', async () => {
   assert.equal((await go({}, { teams: {} })).length, 0);
   assert.equal((await go({ state: { unwatch: { [DEV]: 1 } } })).length, 0); // /takipsil
 });
+test('alımı sessize alınan cüzdan: alım sayılmaz, token basınca alarm gelir', async () => {
+  const [a, b] = buyers(2);
+  const go = async (conf, watch = {}) => { const s = setup({ logs: [erc('0x1', POOL, a), erc('0x2', POOL, b)], txs: { '0x1': { from: a }, '0x2': { from: b } },
+    conf: { watchTokens: false, bigMinWallets: 2, market: async () => ({ mcap: 9000 }), bigWallets: { [a]: 'THINK #4', [b]: 'HKT #7' }, ...conf } }); s.det.state.watch = watch; await s.run(); return s.alerts.map(x => x.reasons); };
+  assert.deepEqual(await go({}), [['big']]);
+  assert.deepEqual(await go({ quiet: [a] }), []); // ne tek başına ne ikinci cüzdan olarak
+  assert.deepEqual(await go({ quiet: [a] }, { [a]: 'Ben ekledim' }), [['tracked']]);
+  const s = setup({ logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: DEV } }, creator: DEV, conf: { watchTokens: false, bigWallets: { [DEV]: 'THINK #4' }, quiet: [DEV] } });
+  await s.run(); assert.deepEqual(s.alerts.map(x => [x.reasons, x.alarm]), [[['bigdev'], true]]);
+});

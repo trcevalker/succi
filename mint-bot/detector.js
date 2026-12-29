@@ -242,10 +242,11 @@ export class Detector {
   }
 
   // Takip edilen kişi (state.watch) tek başına, büyük cüzdanlar (cfg.bigWallets) birkaçı birlikte alınca bildirilir.
+  // Alımları başarısız çıkanlar (cfg.quiet) sayılmaz, onların yalnız çıkardığı projeler bildirilir. /takip edilen her durumda izlenir.
   // İkisinde de proje yeni ve piyasa değeri sınırın altında olmalı.
   async scanWallets(from, to) {
     const s = this.state, big = this.cfg.bigWallets ?? {};
-    const wallets = [...new Set([...Object.keys(s.watch), ...Object.keys(big).filter(a => !s.unwatch[a])])];
+    const wallets = [...new Set([...Object.keys(s.watch), ...Object.keys(big).filter(a => !s.unwatch[a] && !this.cfg.quiet?.includes(a))])];
     const logs = [];
     for (let i = 0; i < wallets.length; i += 100) {
       const w = wallets.slice(i, i + 100).map(a => '0x' + a.slice(2).padStart(64, '0'));
