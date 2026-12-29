@@ -7,6 +7,7 @@ export const SEL = {
   name: '0x06fdde03', symbol: '0x95d89b41', owner: '0x8da5cb5b', token0: '0x0dfe1681', asset: '0x38d52e0f',
   underlying: '0xb16a19de', factory: '0xc45a0155', poolManager: '0xdc4c90d3', totalSupply: '0x18160ddd',
   baseERC20: '0x97e5311c', mirrorERC721: '0x4ef41efc', tokenURI: '0xc87b56dd', uri: '0x0e89341c', contractURI: '0xe8a3d485',
+  isSeaDrop: '0x01ffc9a71890fe8e' + '0'.repeat(56), // supportsInterface(INonFungibleSeaDropToken)
 };
 export const hex = n => '0x' + n.toString(16);
 export const sleep = ms => new Promise(r => setTimeout(r, ms));

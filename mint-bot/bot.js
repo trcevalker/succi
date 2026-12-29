@@ -27,6 +27,7 @@ const cfg = {
   whaleWei: wei(num('WHALE_ETH', 2)), minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
+  seadrop: env('SEADROP', '0') === '1',
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
   maxDevCollections: num('MAX_DEV_COLLECTIONS', 5),
   devMinUsd: num('DEV_MIN_USD', 200000),
@@ -149,7 +150,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
-🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem
+🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 OpenSea\'nin kendi mint aracıyla (SeaDrop) çıkan, tokenı olmayan NFT\'leri göndermem'}
 
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar

@@ -13,6 +13,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
 - 💎🛠 Listede olmasa da Ink'te 200 bin dolardan fazla varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
 - 🚫 OpenSea'de 5'ten fazla koleksiyon çıkarmış dev'in projesi gönderilmez (`MAX_DEV_COLLECTIONS`)
+- 🚫 OpenSea'nin mint aracı SeaDrop ile çıkan, tokenı olmayan NFT'ler gönderilmez (`SEADROP=1` açar)
 - 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
 - ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca
 

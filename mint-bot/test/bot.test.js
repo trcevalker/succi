@@ -212,3 +212,16 @@ test('aynı kişinin iki cüzdanı iki kişi sayılmaz', async () => {
     await s.run(); assert.equal(s.alerts.length, count);
   }
 });
+test('SeaDrop mintleri hiçbir yoldan bildirilmez; tokenı varsa ve ayar açıksa bildirilir', async () => {
+  const sea = { [NFT + SEL.isSeaDrop]: pad(n(1)) }, one = { logs: [nft('0x1', A('1'))], txs: { '0x1': { from: A('1') } } };
+  const run = async (o, watch = {}) => { const s = setup(o); s.det.state.watch = watch; await s.run(); return s.alerts.map(a => a.reasons.join()); };
+  assert.deepEqual(await run({ ...mints(4), calls: sea }), []);
+  assert.deepEqual(await run({ ...mints(4), calls: sea, conf: { seadrop: true } }), ['buyers']);
+  assert.deepEqual(await run({ ...mints(4), calls: { [NFT + SEL.isSeaDrop]: pad(n(0)) } }), ['buyers']);
+  assert.deepEqual(await run({ ...one, calls: sea }, { [A('f')]: 'Dev', [A('1')]: 'Kişi' }), []);
+  assert.deepEqual(await run({ ...one, calls: sea, conf: { bigWallets: { [A('f')]: 'HKT #1' } } }), []);
+  assert.deepEqual(await run({ ...mints(4), calls: { ...sea, [NFT + SEL.baseERC20]: pad(TOK), [TOK + SEL.mirrorERC721]: pad(NFT) } }), ['buyers']);
+  // NFT önce, aynı isimli tokenı sonra: listedeki dev'in projesi token çıkınca bildirilir
+  const m = { logs: [nft('0x1', A('1')), erc('0x2', Z, POOL)], txs: { '0x1': { from: A('1') }, '0x2': { from: A('f') } } };
+  assert.deepEqual(await run({ ...m, calls: { ...sea, [NFT + SEL.name]: nameHex('Ayni'), [TOK + SEL.name]: nameHex('Ayni') }, conf: { bigWallets: { [A('f')]: 'HKT #1' } } }), ['bigdev']);
+});

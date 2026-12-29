@@ -37,6 +37,17 @@ export function parseLog(l) {
 export class Detector {
   constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log, young: new Set() }); }
 
+  // OpenSea'nin hazır mint aracı SeaDrop ile çıkarılmış, tokenı olmayan NFT'ler bildirilmez (SEADROP=1 açar).
+  async muted(e) {
+    if (this.cfg.seadrop || !e.nft || e.token) return false;
+    if (e.seadrop === undefined) {
+      const r = await this.chain.call(e.nft, SEL.isSeaDrop);
+      e.seadrop = r?.length === 66 && BigInt(r) === 1n;
+      if (e.seadrop) this.log(`SeaDrop mint, bildirilmeyecek: ${e.name || e.nft}`);
+    }
+    return e.seadrop;
+  }
+
   // true: yeni, false: eski, null: anlaşılamadı
   async isYoung(addr, block, hours = this.cfg.maxAgeHours) {
     const past = Math.max(1, block - Math.round(hours * BLOCKS_PER_HOUR));
@@ -113,6 +124,7 @@ export class Detector {
     if (twin) {
       twin[kind] = addr; s.index[addr] = twin.id;
       this.log(`eşleşti: ${twin.name} token + NFT`);
+      if (twin.seadrop) await this.announce(twin, d); // NFT'si SeaDrop diye susulmuştu, tokenı çıkınca proje oldu
       return twin;
     }
     const e = {
@@ -120,8 +132,6 @@ export class Detector {
       firstBlock: block, buyers: [], buys: 0, lastTx: null, fired: [], done: !force && d.holders > this.cfg.maxHolders,
     };
     e[kind] = addr;
-    // Yalnız kontratı gerçekten kuran cüzdana bakılır; owner() herkesin adresini gösterebilir.
-    const dev = !force && this.state.watch[d.deployer];
     s.entities[addr] = e; s.index[addr] = addr;
     // Karşılıklı doğrulanmayan eşleşme sahte olabilir: bir kontrat başkasının tokenını "eşim" diye gösterebilir.
     const other = kind === 'nft' ? 'token' : 'nft';
@@ -129,10 +139,16 @@ export class Detector {
       const back = decodeAddr(await this.chain.call(d.partner, kind === 'nft' ? SEL.mirrorERC721 : SEL.baseERC20));
       if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
     }
-    if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
-    if (!force && !dev && !e.done) await this.checkBigDev(e, d);
+    if (!force && !await this.muted(e)) await this.announce(e, d);
     this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
     return e;
+  }
+
+  // Yalnız kontratı gerçekten kuran cüzdana bakılır; owner() herkesin adresini gösterebilir.
+  async announce(e, d) {
+    const dev = this.state.watch[d.deployer];
+    if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
+    else if (!e.done) await this.checkBigDev(e, d);
   }
 
   // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
@@ -191,7 +207,7 @@ export class Detector {
     });
     for (const g of picked.sort((x, y) => x.block - y.block || x.order - y.order)) {
       const e = this.state.entities[g.id];
-      if (e.done) continue;
+      if (e.done || await this.muted(e)) continue;
       const buy = await this.evaluate(e, g);
       if (buy) await this.record(e, buy);
     }
@@ -236,6 +252,7 @@ export class Detector {
         s.hits[g.address] = hit;
         for (const a of [entity.nft, entity.token]) if (a) s.alias[a] = g.address; // ikilinin iki yarısı tek kayıt
       }
+      if (await this.muted(hit.entity)) { s.skip[g.address] = g.block; continue; }
       for (const a of [hit.entity.nft, hit.entity.token]) if (a) s.seen[`${g.to}:${a}`] = g.block;
       if (buy.nftId !== null) Object.assign(hit.entity, { nftId: buy.nftId, erc1155: buy.erc1155 });
       if (!s.watch[g.to] && !hit.wallets.includes(g.to)) hit.wallets.push(g.to);
