@@ -165,7 +165,7 @@ export const alarmTitle = (kind, team) => team ? ALARM[kind].replace('BALİNA', 
 const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
@@ -173,6 +173,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
+    fast: `⚡ <b>Düşükten girip katlayan cüzdan aldı</b> (${clean(hunter, 40)})`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
     bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,

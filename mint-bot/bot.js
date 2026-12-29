@@ -36,6 +36,8 @@ const cfg = {
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
   quiet: JSON.parse(readFileSync(new URL('quiet.json', import.meta.url), 'utf8')), // alımı bildirilmeyen, yalnız çıkardığı proje bildirilenler
+  fast: JSON.parse(readFileSync(new URL('fast.json', import.meta.url), 'utf8')), fastMaxMcap: num('FAST_MAX_MCAP', 25000), // düşük değerde tek alımı bile bildirilenler
+  routers: ['0x836b336fca26913176efc45a5a6e5e72cd7bd13b'], // alımı cüzdan adına ödeyen aracı kontrat
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
@@ -150,6 +152,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi listedeki top 5 sahiplerinden biri ya da ${cfg.bigMinWallets} büyük cüzdan alınca
 🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca (5K dolar üstü varlığı olanlarda 🔴 KIRMIZI ALARM), sonra kendi projesinden alınca
+⚡ Düşükten girip katlayan ${cfg.fast.length} cüzdandan biri ${cfg.fastMaxMcap / 1000}K doların altındaki yeni bir projeyi tek başına alınca bile
 🔕 Alımları başarısız çıkan ${cfg.quiet.length} cüzdanın alımını saymam, token basarlarsa haber veririm
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
 💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca

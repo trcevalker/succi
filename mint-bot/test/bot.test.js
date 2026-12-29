@@ -287,3 +287,27 @@ test('alımı sessize alınan cüzdan: alım sayılmaz, token basınca alarm gel
   const s = setup({ logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: DEV } }, creator: DEV, conf: { watchTokens: false, bigWallets: { [DEV]: 'THINK #4' }, quiet: [DEV] } });
   await s.run(); assert.deepEqual(s.alerts.map(x => [x.reasons, x.alarm]), [[['bigdev'], true]]);
 });
+test('erken avcı: 25K altında tek alımı yeter, üstünde yetmez, cüzdan başına bir kez gelir', async () => {
+  const [a, b] = buyers(2);
+  const go = async (mcap, conf = {}, o = {}) => { const s = setup({ logs: [erc('0x1', POOL, a), erc('0x3', POOL, a)], txs: { '0x1': { from: a }, '0x3': { from: a } }, ...o,
+    conf: { watchTokens: false, bigMinWallets: 2, market: async () => ({ mcap }), bigWallets: { [a]: 'Erken avcı 6e78 · 7/8 kârlı', [b]: 'HKT #7' }, fast: [a], fastMaxMcap: 25000, ...conf } }); Object.assign(s.det.state, o.state ?? {}); await s.run(); return s.alerts; };
+  const [one, ...more] = await go(15000);
+  assert.equal(more.length, 0); assert.deepEqual(one.reasons, ['fast']);
+  assert.match(render(one, {}, cfg).text, /⚡[^]*Düşükten girip katlayan cüzdan aldı[^]*Erken avcı 6e78/);
+  assert.equal((await go(30000)).length, 0);
+  assert.equal((await go(15000, { fast: [] })).length, 0);
+  assert.equal((await go(15000, {}, { old: [TOK] })).length, 0); // eski token
+  assert.equal((await go(15000, {}, { state: { unwatch: { [a]: 1 } } })).length, 0); // /takipsil
+  const two = { logs: [erc('0x1', POOL, a), erc('0x2', POOL, b)], txs: { '0x1': { from: a }, '0x2': { from: b } } };
+  assert.deepEqual((await go(30000, {}, two)).map(x => x.reasons), [['big']]); // 25-50K: ikinci cüzdan kuralı sürer
+});
+test('erken avcı aracı kontratla alınca da sayılır, bedava gelen ve küçük tutar sayılmaz', async () => {
+  const [a] = buyers(1), R = A('9'), USD = A('8');
+  const go = async (dollars, conf = {}) => { const pay = { ...erc('0x1', R, POOL, USD), data: pad(n(BigInt(dollars) * 10n ** 6n)) };
+    const s = setup({ logs: [erc('0x1', POOL, R), erc('0x1', R, a)], receipts: { '0x1': [...(dollars ? [pay] : []), erc('0x1', POOL, R), erc('0x1', R, a)] }, txs: { '0x1': { from: DEV } },
+      conf: { watchTokens: false, payTokens: { [USD]: 'USDC' }, market: async () => ({ mcap: 15000 }), bigWallets: { [a]: 'Erken avcı' }, fast: [a], routers: [R], ...conf } }); await s.run(); return s.alerts; };
+  const [one, ...more] = await go(300);
+  assert.equal(more.length, 0); assert.deepEqual([one.reasons, one.buy.paid, one.buy.paidWith, one.buy.buyer], [['fast'], '300000000', 'USDC', a]);
+  assert.equal((await go(0)).length, 0); assert.equal((await go(5)).length, 0);
+  assert.equal((await go(300, { routers: [] })).length, 0);
+});

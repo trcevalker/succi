@@ -243,7 +243,8 @@ export class Detector {
 
   // Takip edilen kişi (state.watch) tek başına, büyük cüzdanlar (cfg.bigWallets) birkaçı birlikte alınca bildirilir.
   // Alımları başarısız çıkanlar (cfg.quiet) sayılmaz, onların yalnız çıkardığı projeler bildirilir. /takip edilen her durumda izlenir.
-  // İkisinde de proje yeni ve piyasa değeri sınırın altında olmalı.
+  // Erken girip katlayanlar (cfg.fast) FAST_MAX_MCAP altındaki projede tek başına alınca da bildirilir.
+  // Hepsinde proje yeni ve piyasa değeri sınırın altında olmalı.
   async scanWallets(from, to) {
     const s = this.state, big = this.cfg.bigWallets ?? {};
     const wallets = [...new Set([...Object.keys(s.watch), ...Object.keys(big).filter(a => !s.unwatch[a] && !this.cfg.quiet?.includes(a))])];
@@ -285,17 +286,20 @@ export class Detector {
       if (!s.watch[g.to] && !hit.wallets.includes(g.to)) hit.wallets.push(g.to);
       const maker = s.entities[s.index[g.address]]?.deployer; // kendi projesini alan kurucu ayrıca bildiriliyor
       const person = s.watch[g.to], many = !hit.sent && (hit.wallets.some(a => isTop5(big[a]) && a !== maker) || hit.wallets.length >= this.cfg.bigMinWallets);
-      if (!person && !many) continue;
+      const early = !s.unwatch[g.to] && !!this.cfg.fast?.includes(g.to);
+      if (!person && !many && !early) continue;
       const market = await this.marketOf(hit.entity, buy);
       if (market.mcap > this.cfg.maxMcapUsd) { // uçmuş: bir daha bakma
         this.log(`piyasa değeri yüksek, bildirilmedi: ${hit.entity.name}`);
         for (const a of [g.address, hit.entity.nft, hit.entity.token]) if (a) s.skip[a] = g.block;
         continue;
       }
+      const fast = early && !(market.mcap > (this.cfg.fastMaxMcap ?? 25000));
+      if (!person && !many && !fast) continue;
       if (many) hit.sent = hit.wallets.length;
       await this.onAlert({
-        entity: structuredClone(hit.entity), buy, market, reasons: [...(person ? ['tracked'] : []), ...(many ? ['big'] : [])],
-        who: person, wallet: g.to, big: many ? hit.wallets.map(a => [a, big[a] ?? '']) : undefined,
+        entity: structuredClone(hit.entity), buy, market, reasons: [...(person ? ['tracked'] : []), ...(fast ? ['fast'] : []), ...(many ? ['big'] : [])],
+        who: person, ...(fast && { hunter: big[g.to] ?? '' }), wallet: g.to, big: many ? hit.wallets.map(a => [a, big[a] ?? '']) : undefined,
       });
     }
     if (this.young.size > 5000) this.young.clear();
@@ -326,12 +330,16 @@ export class Detector {
     const moves = (rc?.logs ?? []).map(parseLog).filter(Boolean), out = moves.filter(l => l.from === g.to && l.amount > 0n);
     if (!tx?.to || out.some(l => l.address === g.address)) return null;
     const own = tx.from.toLowerCase() === g.to ? BigInt(tx.value) : 0n;
-    const pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]);
+    let pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]), payer = g.to;
+    if (own < this.cfg.minPaymentWei && !pay && this.cfg.fast?.includes(g.to)) {
+      const r = this.relayed(g, moves);
+      if (r) { pay = r; payer = r.from; }
+    }
     const app = own < this.cfg.minPaymentWei && !pay && moves.some(l => l.kind === 'nft' && l.to === g.to)
       ? await this.altPayment(g.to, moves, [g.address]) : null;
     if (own < this.cfg.minPaymentWei && !pay && !app) return null; // hediye, airdrop veya spam
     const paidWith = app ? app.symbol : own >= this.cfg.minPaymentWei ? 'ETH' : this.cfg.payTokens[pay.address];
-    const wei = app ? app.amount : paidWith === 'ETH' ? own : out.filter(l => l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
+    const wei = app ? app.amount : paidWith === 'ETH' ? own : moves.filter(l => l.from === payer && l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
     const nfts = moves.filter(l => l.kind === 'nft' && l.address === g.address && l.to === g.to);
     const tokens = moves.filter(l => l.kind === 'token' && l.address === g.address && l.to === g.to);
     return {
@@ -340,6 +348,15 @@ export class Detector {
       tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
       nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
+  }
+
+  // Bazı cüzdanlar aracı kontratla alır: parayı aracı öder, token cüzdana aracıdan gelir. Küçük tutarlar yem olabilir, sayılmaz.
+  relayed(g, moves) {
+    const via = moves.find(l => l.kind === 'token' && l.address === g.address && l.to === g.to && this.cfg.routers?.includes(l.from))?.from;
+    const pay = via && moves.find(l => l.kind === 'token' && l.from === via && this.cfg.payTokens[l.address]);
+    if (!pay) return null;
+    const sum = moves.filter(l => l.from === via && l.address === pay.address).reduce((x, l) => x + l.amount, 0n);
+    return sum >= (this.cfg.payTokens[pay.address] === 'WETH' ? 5n * 10n ** 15n : 20n * 10n ** 6n) ? pay : null;
   }
 
   // Bazı projeler kendi tokenıyla mintlenir (Mantas: 50.000 MNTA). Ödenen token gerçekten alınıp satılıyorsa ödeme sayılır.
