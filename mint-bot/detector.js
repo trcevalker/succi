@@ -37,9 +37,9 @@ export function parseLog(l) {
 export class Detector {
   constructor({ chain, cfg, state, onAlert, log = () => {} }) { Object.assign(this, { chain, cfg, state, onAlert, log, young: new Set() }); }
 
-  // OpenSea'nin hazır mint aracı SeaDrop ile çıkarılmış, tokenı olmayan NFT'ler bildirilmez (SEADROP=1 açar).
-  async muted(e) {
-    if (this.cfg.seadrop || !e.nft || e.token) return false;
+  // Mint yeri OpenSea (SeaDrop) olan NFT'ler bildirilmez (SEADROP=1 açar). Tokenı da varsa yalnız token tarafı sayılır.
+  async muted(e, kind) {
+    if (this.cfg.seadrop || !e.nft || (e.token && kind !== 'nft')) return false;
     if (e.seadrop === undefined) {
       const r = await this.chain.call(e.nft, SEL.isSeaDrop);
       e.seadrop = r?.length === 66 && BigInt(r) === 1n;
@@ -207,7 +207,7 @@ export class Detector {
     });
     for (const g of picked.sort((x, y) => x.block - y.block || x.order - y.order)) {
       const e = this.state.entities[g.id];
-      if (e.done || await this.muted(e)) continue;
+      if (e.done || await this.muted(e, g.logs.some(l => l.kind === 'token') ? 'token' : 'nft')) continue;
       const buy = await this.evaluate(e, g);
       if (buy) await this.record(e, buy);
     }
@@ -252,7 +252,7 @@ export class Detector {
         s.hits[g.address] = hit;
         for (const a of [entity.nft, entity.token]) if (a) s.alias[a] = g.address; // ikilinin iki yarısı tek kayıt
       }
-      if (await this.muted(hit.entity)) { s.skip[g.address] = g.block; continue; }
+      if (await this.muted(hit.entity, g.kind)) { s.skip[g.address] = g.block; continue; }
       for (const a of [hit.entity.nft, hit.entity.token]) if (a) s.seen[`${g.to}:${a}`] = g.block;
       if (buy.nftId !== null) Object.assign(hit.entity, { nftId: buy.nftId, erc1155: buy.erc1155 });
       if (!s.watch[g.to] && !hit.wallets.includes(g.to)) hit.wallets.push(g.to);

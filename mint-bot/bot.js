@@ -150,7 +150,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
-🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 OpenSea\'nin kendi mint aracıyla (SeaDrop) çıkan, tokenı olmayan NFT\'leri göndermem'}
+🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar
