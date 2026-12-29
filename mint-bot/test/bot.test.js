@@ -156,7 +156,7 @@ test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', asy
   assert.equal(a.alerts[0].who, 'HKT #1');
   assert.equal((await run({ ...rich, conf: { bigWallets: {} } })).alerts.length, 0); // zengin ama listede değil
   assert.equal((await run({ ...rich, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
-  assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 45000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
+  assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
   const usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 200000, wealth: async () => v } });
   assert.equal((await usd(199000)).alerts.length, 0);
   const r = (await usd(310000)).alerts;
