@@ -6,7 +6,6 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 ## Ne zaman haber verir?
 
 - 👑 Kurucu cüzdan ücretli alım yapınca
-- 🐋 Ink'te en az 2 ETH bakiyesi olan biri alınca
 - 🔥 3 farklı kişi NFT alınca
 - 🎁 Bir projenin tokenını satın alan 3 kişiye NFT'si sonradan gelince (rastgele airdrop sayılmaz)
 - 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca, sonra kendi projesinden alınca
