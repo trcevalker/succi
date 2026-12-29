@@ -475,18 +475,13 @@ export class Detector {
       await this.onAlert({ entity: structuredClone(e), buy, market, reasons });
       return;
     }
-    if (!e.fired.includes('whale')) {
-      const bal = await this.chain.balance(buy.buyer) + (buy.paidWith === 'ETH' ? BigInt(buy.paid) : 0n);
-      buy.balance = bal.toString();
-      if (bal >= this.cfg.whaleWei) reasons.push('whale');
-    }
     if (e.buyers.length >= (e.nft ? this.cfg.nftMinBuyers : this.cfg.tokenMinBuyers)) reasons.push('buyers');
     const news = reasons.filter(r => !e.fired.includes(r));
     if (news.length) {
       e.fired.push(...news);
       await this.onAlert({ entity: structuredClone(e), buy, reasons: news });
     }
-    if (e.fired.length === 3 || e.buyers.length >= this.cfg.maxEarlyBuyers) e.done = true;
+    if ((e.fired.includes('founder') && e.fired.includes('buyers')) || e.buyers.length >= this.cfg.maxEarlyBuyers) e.done = true;
   }
 
   async prune(block) {

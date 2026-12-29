@@ -24,7 +24,7 @@ async function ethUsd() {
 }
 const cfg = {
   nftMinBuyers: num('NFT_MIN_BUYERS', 3), tokenMinBuyers: num('TOKEN_MIN_BUYERS', 5),
-  whaleWei: wei(num('WHALE_ETH', 2)), minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
+  minPaymentWei: wei(num('MIN_PAYMENT_ETH', 0.0003)),
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   seadrop: env('SEADROP', '0') === '1',
@@ -149,7 +149,6 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
-🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
 🧬 en az ${cfg.teamMinMcap / 1000}K dolarlık bir tokenın ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
 ♻️ böyle bir token yakılarak NFT'ye dönüşünce

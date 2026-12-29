@@ -169,7 +169,6 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
-    whale: `🐋 <b>Bakiyesi yüksek bir cüzdan aldı</b>${b?.balance ? ` (${eth(b.balance)} ETH)` : ''}`,
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
@@ -179,7 +178,7 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   };
   const ex = cfg.explorer, L = [];
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
-  L.push(...reasons.map(r => why[r]));
+  L.push(...reasons.map(r => why[r]).filter(Boolean));
   if (b) {
     const amount = b.paidUsd ? (Number(b.paid) / 10 ** b.paidDec).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : b.paidWith === 'ETH' || b.paidWith === 'WETH' ? eth(b.paid) : String(Number(b.paid) / 1e6);
     const free = b.nftCount > 1 && b.paidWith === 'ETH' ? ` (tanesi ~${eth(BigInt(b.paid) / BigInt(b.nftCount))})` : '';

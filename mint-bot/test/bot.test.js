@@ -9,7 +9,7 @@ import { Telegram } from '../telegram.js';
 
 const A = c => '0x' + c.repeat(40), pad = a => '0x' + a.slice(2).padStart(64, '0'), n = x => '0x' + BigInt(x).toString(16);
 const Z = '0x' + '0'.repeat(40), NFT = A('a'), TOK = A('b'), POOL = A('c'), DEV = A('d');
-const cfg = { nftMinBuyers: 3, tokenMinBuyers: 5, whaleWei: 2n * 10n ** 18n, minPaymentWei: 3n * 10n ** 14n, maxAgeHours: 72,
+const cfg = { nftMinBuyers: 3, tokenMinBuyers: 5, minPaymentWei: 3n * 10n ** 14n, maxAgeHours: 72,
   maxHolders: 200, maxEarlyBuyers: 40, watchTokens: true, trackAgeHours: 168, maxMcapUsd: 50000, bigMinWallets: 3, payTokens: { [A('e')]: 'WETH' }, explorer: 'https://explorer.inkonchain.com' };
 const nft = (tx, to, id = 1, from = Z) => ({ address: NFT, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to), pad(n(id))], data: '0x' });
 const erc = (tx, from, to, address = TOK) => ({ address, transactionHash: tx, blockNumber: n(1e6), topics: [TRANSFER, pad(from), pad(to)], data: pad(n(10n ** 18n)) });
@@ -41,13 +41,13 @@ test('iki alıcı, ücretsiz mint, eski ve kalabalık proje bildirilmez', async 
   const m = mints(4); for (const t of Object.values(m.txs)) t.value = '0x0';
   const s = setup(m); await s.run(); assert.equal(s.alerts.length, 0);
 });
-test('kurucu ve balina ilk alımda bildirilir', async () => {
+test('kurucu ilk alımda bildirilir, yalnız ETH bakiyesi yüksek diye bildirilmez', async () => {
   const s = setup({ logs: [nft('0x1', DEV)], txs: { '0x1': { from: DEV } }, calls: { [NFT + SEL.owner]: pad(DEV) } });
   await s.run(); assert.deepEqual(s.alerts[0].reasons, ['founder']);
   const c = setup({ ...mints(1), creator: A('1') });
   await c.run(); assert.deepEqual(c.alerts[0].reasons, ['founder']);
   const w = setup({ ...mints(1), balances: { [A('1')]: 5n * 10n ** 18n } });
-  await w.run(); assert.deepEqual(w.alerts[0].reasons, ['whale']);
+  await w.run(); assert.equal(w.alerts.length, 0);
 });
 test('Primordia tipi: havuzdan token alımı + NFT tek proje, satış sayılmaz', async () => {
   const b = buyers(3), txs = { '0xdep': { from: DEV, to: null }, '0xs': { from: A('9') } };
@@ -73,7 +73,7 @@ test('WETH ile ödeme sayılır, düz tokenlar kapatılabilir', async () => {
 test('mesaj: zararlı isim temizlenir, başlık sınırına sığar, linkler doğru', () => {
   const entity = { nft: NFT, token: TOK, nftId: '7', name: '<b>&'.repeat(40), symbol: 'X'.repeat(50), buyers: buyers(3) };
   const buy = { buyer: DEV, paid: (10n ** 17n).toString(), paidWith: 'ETH', nftCount: 2, tx: '0x1', balance: (5n * 10n ** 18n).toString() };
-  const m = render({ entity, buy, reasons: ['founder', 'whale', 'buyers'] }, { site: 'https://' + 'a'.repeat(60) + '.ink/', opensea: `https://opensea.io/item/ink/${NFT}/7` }, cfg);
+  const m = render({ entity, buy, reasons: ['founder', 'buyers'] }, { site: 'https://' + 'a'.repeat(60) + '.ink/', opensea: `https://opensea.io/item/ink/${NFT}/7` }, cfg);
   assert.ok(!m.text.includes('<b><b>'));
   assert.ok(m.text.replace(/<[^>]+>/g, '').replace(/&\w+;/g, '&').length <= 1024);
   assert.ok(m.buttons.flat().some(b => b.url.includes('opensea.io')) && m.text.includes('0.05'));
