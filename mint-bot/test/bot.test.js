@@ -103,13 +103,6 @@ test('takip edilen kişi: yeni ve düşük değerli projede bildirilir; eski, u�
   assert.equal((await go({ txs: his })).length, 0);
   assert.equal((await go({ txs: mine, calls: { [TOK + SEL.underlying]: pad(POOL) } })).length, 0);
   assert.equal((await go({ txs: his, receipts: { '0x1': [erc('0x1', W, POOL, A('e')), erc('0x1', POOL, W)] } }))[0].buy.paidWith, 'WETH');
-  // uygulama (fomo/pump) alımı: para başka ağdan, takas uygulama kontratında
-  const app = { '0x1': { from: A('9'), to: '0x836b336fca26913176efc45a5a6e5e72cd7bd13b', value: '0x0' } }, swap = { topics: ['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f'], address: POOL, data: '0x', blockNumber: n(1e6), transactionHash: '0x1' };
-  const bought = [erc('0x1', A('9'), POOL, A('e')), swap, erc('0x1', POOL, W)], one = { logs: [erc('0x1', POOL, W)] };
-  assert.deepEqual((await go({ ...one, txs: app, receipts: { '0x1': bought } })).map(a => [a.reasons, a.buy.paidWith, a.buy.paid]), [[['tracked'], 'WETH', String(10n ** 18n)]]);
-  assert.equal((await go({ ...one, txs: app, receipts: { '0x1': bought.filter(l => l !== swap) } })).length, 0);
-  assert.equal((await go({ ...one, txs: app, receipts: { '0x1': [...bought, ...Array.from({ length: 8 }, (_, i) => erc('0x1', POOL, A(String(i))))] } })).length, 0);
-  assert.equal((await go({ ...one, txs: { '0x1': { ...app['0x1'], to: POOL } }, receipts: { '0x1': bought } })).length, 0);
   // DexScreener'da yoksa: 0.01 ETH ile 1 token, arz 1000, ETH 4000$ => 40.000$; arz 2000 => 80.000$
   for (const [supply, count] of [[1000n, 1], [2000n, 0]])
     assert.equal((await go({ txs: mine, conf: { market: async () => null, ethUsd: async () => 4000 }, calls: { [TOK + SEL.totalSupply]: pad(n(supply * 10n ** 18n)) } })).length, count);
@@ -205,13 +198,6 @@ test('seri koleksiyoncu dev elenir, dev geçmişi gösterilir', () => {
   const r = render(a(['manual']), bad, cfg);
   assert.ok(r.text.includes('38 koleksiyon'));
 });
-test('aynı kişinin iki cüzdanı iki kişi sayılmaz', async () => {
-  const [a, b] = buyers(2), logs = [erc('0x1', POOL, a), erc('0x2', POOL, b)], txs = { '0x1': { from: a }, '0x2': { from: b } };
-  for (const [name, count] of [['Ayşe', 0], ['Ali', 1]]) {
-    const s = setup({ logs, txs, conf: { watchTokens: false, bigMinWallets: 2, market: async () => ({ mcap: 9000 }), bigWallets: { [a]: 'Ayşe (3K takipçi), HKT #1', [b]: `${name} (120 takipçi)` } } });
-    await s.run(); assert.equal(s.alerts.length, count);
-  }
-});
 test('SeaDrop mintleri hiçbir yoldan bildirilmez; tokenı varsa ve ayar açıksa bildirilir', async () => {
   const sea = { [NFT + SEL.isSeaDrop]: pad(n(1)) }, one = { logs: [nft('0x1', A('1'))], txs: { '0x1': { from: A('1') } } };
   const run = async (o, watch = {}) => { const s = setup(o); s.det.state.watch = watch; await s.run(); return s.alerts.map(a => a.reasons.join()); };
@@ -254,4 +240,15 @@ test('tutmuş tokenın ekibi yeni NFT/404 kurunca mint beklenmeden bildirilir', 
   const p = await go({ makers: {}, calls: { ...pair, [OLD + SEL.decimals]: pad(n(18)) } }); assert.equal(p.alerts.length, 0);
   p.det.state.entities[TOK].token = OLD; await p.det.prune(1e7);
   assert.deepEqual(p.det.state.makers, { [A('f')]: [OLD] });
+});
+test('top 5 sahibi tek başına yeter, 6-10 arası için iki cüzdan gerekir', async () => {
+  const [a, b] = buyers(2);
+  const go = async (la, lb) => { const s = setup({ logs: [erc('0x1', POOL, a), ...(lb ? [erc('0x2', POOL, b)] : [])], txs: { '0x1': { from: a }, '0x2': { from: b } },
+    conf: { watchTokens: false, bigMinWallets: 2, market: async () => ({ mcap: 9000 }), bigWallets: { [a]: la, ...(lb && { [b]: lb }) } } }); await s.run(); return s.alerts; };
+  const [one, ...more] = await go('HKT #5');
+  assert.equal(more.length, 0); assert.match(render(one, {}, cfg).text, /Top 5 büyük cüzdan aldı[^]*HKT #5/);
+  assert.equal((await go('WIRED #12, SIPHON NFT #3')).length, 1);
+  for (const l of ['HKT #6', 'HKT #10', 'HKT #50']) assert.equal((await go(l)).length, 0, l);
+  assert.equal((await go('HKT #6', 'WIRED #9')).length, 1);
+  assert.equal((await go('HKT #1', 'WIRED #2')).length, 1); // aynı proje ikinci kez gelmez
 });

@@ -142,7 +142,7 @@ async function inspect(addr) {
 
 const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
-🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi ${cfg.bigMinWallets} büyük cüzdan alınca
+🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi listedeki top 5 sahiplerinden biri ya da ${cfg.bigMinWallets} büyük cüzdan alınca
 🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca, sonra kendi projesinden alınca
 💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
