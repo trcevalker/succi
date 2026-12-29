@@ -174,11 +174,13 @@ export class Detector {
 
   // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
   listed(a) { return a && !this.state.unwatch[a] ? this.cfg.bigWallets?.[a] : undefined; }
-  // Listedeki, varlığı 5.000 doların üstündeki cüzdan (values.json) proje çıkarırsa kırmızı alarm verilir.
-  isAlarm(a) { return !!this.listed(a) && (this.cfg.walletUsd?.[a] ?? Infinity) >= (this.cfg.alarmMinUsd ?? 5000); }
+  // Token çıkarması beklenen ekipler (teams.json). Alımları büyük cüzdan alımı sayılmaz, yalnız çıkardıkları bildirilir.
+  team(a) { return a && !this.state.unwatch[a] ? this.cfg.teams?.[a] : undefined; }
+  // Beklenen ekip ya da listedeki, varlığı 5.000 doların üstündeki cüzdan (values.json) proje çıkarırsa kırmızı alarm verilir.
+  isAlarm(a) { return !!this.team(a) || !!this.listed(a) && (this.cfg.walletUsd?.[a] ?? Infinity) >= (this.cfg.alarmMinUsd ?? 5000); }
   async checkBigDev(e, d) {
     const s = this.state, a = d.deployer;
-    const label = this.listed(a);
+    const team = this.team(a), label = team ?? this.listed(a);
     let wealth = null;
     if (!label) { // listede yok: ancak çok zenginse
       if (!a || !this.cfg.devMinUsd) return;
@@ -191,7 +193,7 @@ export class Detector {
     const alarm = this.isAlarm(a);
     if (past.length >= 3 && !alarm) return; // haftada 3'ten fazla proje çıkaran seri üretici
     e.bigDev = label ? 'list' : 'rich';
-    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth, ...(alarm && { alarm: true, worth: this.cfg.walletUsd?.[a] }) });
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth, ...(team && { team: true }), ...(alarm && { alarm: true, worth: this.cfg.walletUsd?.[a] }) });
   }
 
   async process(from, to) {
@@ -453,7 +455,7 @@ export class Detector {
     if (buy.nftId !== null) { e.nftId = buy.nftId; e.erc1155 = buy.erc1155; }
     if (!e.buyers.includes(buy.buyer)) e.buyers.push(buy.buyer);
     const plain = !e.nft && !this.cfg.watchTokens;
-    if (plain && !(e.bigDev && buy.buyer === e.deployer && (e.bigDev === 'rich' || this.listed(e.deployer)))) return; // balinanın düz tokenında yalnız kendi alımı önemli
+    if (plain && !(e.bigDev && buy.buyer === e.deployer && (e.bigDev === 'rich' || this.listed(e.deployer) || this.team(e.deployer)))) return; // balinanın düz tokenında yalnız kendi alımı önemli
 
     const reasons = [];
     if (e.founders.includes(buy.buyer)) reasons.push('founder');

@@ -269,3 +269,11 @@ test('listedeki 5K üstü cüzdan token ya da NFT basınca kırmızı alarm', as
   assert.equal((await go({ ...nftOnly, calls: { [NFT + SEL.isSeaDrop]: pad(n(1)) } })).length, 0); // OpenSea minti
   assert.equal((await alarmCard({ name: 'Siphons', symbol: 'SIPHON', who: 'HKT #1', worth: '$612K', title: 'BALİNA TOKEN BASTI' })).body.subarray(1, 4).toString(), 'PNG');
 });
+test('token beklenen ekip çıkarınca kırmızı alarm', async () => {
+  const go = async (o = {}, conf = {}) => { const s = setup({ logs: [erc('0x1', Z, POOL)], txs: { '0x1': { from: DEV } }, creator: DEV, ...o, conf: { watchTokens: false, bigWallets: {}, teams: { [DEV]: 'InkySquad kurucusu' }, ...conf } }); Object.assign(s.det.state, o.state ?? {}); await s.run(); return s.alerts; };
+  const [a, ...more] = await go(); assert.equal(more.length, 0);
+  const t = render(a, {}, cfg).text; assert.match(t, /KIRMIZI ALARM: EKİP TOKEN BASTI![^]*InkySquad kurucusu/); assert.ok(!/BALİNA|büyük cüzdan/.test(t));
+  assert.match(render((await go({ logs: [nft('0x1', POOL)] }))[0], {}, cfg).text, /EKİP NFT BASTI/);
+  assert.equal((await go({}, { teams: {} })).length, 0);
+  assert.equal((await go({ state: { unwatch: { [DEV]: 1 } } })).length, 0); // /takipsil
+});

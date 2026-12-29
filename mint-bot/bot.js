@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, ALARM, esc, eth, market, ethUsdPrice } from './info.js';
+import { enrich, render, isSerial, alarmTitle, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -35,6 +35,7 @@ const cfg = {
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
+  teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
@@ -96,7 +97,7 @@ async function compose(a) {
   info.trust = trust;
   const msg = { ...render(a, info, cfg), photo: info.photo };
   const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`;
-  if (a.alarm) msg.photo = await alarmCard({ name: e.name, symbol: e.symbol, photo: info.photo, who: a.who, worth: a.worth && usd(a.worth), title: ALARM[e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token'] })
+  if (a.alarm) msg.photo = await alarmCard({ name: e.name, symbol: e.symbol, photo: info.photo, who: a.who, worth: a.worth && usd(a.worth), team: a.team, title: alarmTitle(e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token', a.team) })
     .catch(x => { log('alarm görseli çizilemedi:', x.message); return info.photo; });
   if (!trust) return [msg];
   const mcap = (info.market ?? a.market)?.mcap;
@@ -148,6 +149,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 
 🐳 Yeni ve piyasa değeri ${cfg.maxMcapUsd / 1000}K doların altındaki bir projeyi listedeki top 5 sahiplerinden biri ya da ${cfg.bigMinWallets} büyük cüzdan alınca
 🐋🛠 Listedeki ${Object.keys(cfg.bigWallets).length} büyük cüzdandan biri yeni proje çıkarınca (5K dolar üstü varlığı olanlarda 🔴 KIRMIZI ALARM), sonra kendi projesinden alınca
+⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
 💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
@@ -215,7 +217,7 @@ async function commandLoop() {
               state.watch[a] = name; delete state.unwatch[a]; save();
               const [bal, count] = await Promise.all([chain.balance(a), chain.rpc('eth_getTransactionCount', [a, 'latest'])]);
               await tg.send(id, { text: `⭐ Takipte: ${esc(name)}\nInk bakiyesi: ${eth(bal)} ETH\nInk işlem sayısı: ${Number(count)}${Number(count) ? '' : '\n⚠️ Bu cüzdan Ink ağını hiç kullanmamış, adresi kontrol et.'}` });
-            } else { const had = state.watch[a] ?? (state.unwatch[a] ? null : cfg.bigWallets[a]); delete state.watch[a]; if (cfg.bigWallets[a]) state.unwatch[a] = 1; save(); await tg.send(id, { text: had ? `Takipten çıktı: ${esc(had)}` : 'Bu adres listede yok.' }); }
+            } else { const had = state.watch[a] ?? (state.unwatch[a] ? null : cfg.bigWallets[a] ?? cfg.teams[a]); delete state.watch[a]; if (cfg.bigWallets[a] ?? cfg.teams[a]) state.unwatch[a] = 1; save(); await tg.send(id, { text: had ? `Takipten çıktı: ${esc(had)}` : 'Bu adres listede yok.' }); }
           } else if (cmd === '/takipliste') {
             const lines = Object.entries(state.watch).map(([a, n]) => `⭐ ${esc(n)}\n<code>${a}</code>`);
             await tg.send(id, { text: `🐳 Hazır büyük cüzdan: ${Object.keys(cfg.bigWallets).filter(a => !state.unwatch[a]).length}\n⭐ Senin eklediğin: ${lines.length}` });

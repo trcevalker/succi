@@ -161,10 +161,11 @@ export const eth = wei => { const n = Number(BigInt(wei)) / 1e18; return n >= 10
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
-export const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
+export const alarmTitle = (kind, team) => team ? ALARM[kind].replace('BALİNA', 'EKİP') : ALARM[kind];
+const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
@@ -173,12 +174,12 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
   const ex = cfg.explorer, L = [];
-  if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${ALARM[kind]}!</b> 🔴`, `🐋 <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
+  if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${alarmTitle(kind, crew)}!</b> 🔴`, `${crew ? '⏳' : '🐋'} <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));
   if (b) {

@@ -35,7 +35,7 @@ ${g == null ? '' : `<path d="M ${at(g * 1.8, 256)} L ${at(g * 1.8 - 5, 214)} L $
 }
 
 // Listedeki büyük cüzdan proje çıkarınca gönderilen kırmızı alarm görseli.
-export function alarmSvg({ name, symbol, title, who, worth, photo }) {
+export function alarmSvg({ name, symbol, title, who, worth, team, photo }) {
   const pic = photo && /^image\/(png|jpe?g|webp|gif)$/.test(photo.type) ? `data:${photo.type};base64,${Buffer.from(photo.body).toString('base64')}` : null;
   const n = cut(name, 22) || cut(symbol, 12) || 'İsimsiz proje', tag = cut(symbol, 12), w = cut(who, 34);
   const tape = y => `<g transform="translate(0 ${y})"><rect width="1080" height="70" fill="#ffd02e"/>${Array.from({ length: 11 }, (_, i) => `<path d="M${i * 108 - 40} 70 L${i * 108 + 14} 0 H${i * 108 + 68} L${i * 108 + 14} 70 Z" fill="#14060a"/>`).join('')}</g>`;
@@ -48,7 +48,7 @@ export function alarmSvg({ name, symbol, title, who, worth, photo }) {
 ${pic ? `<image clip-path="url(#p)" x="425" y="488" width="230" height="230" preserveAspectRatio="xMidYMid slice" xlink:href="${pic}"/><rect x="425" y="488" width="230" height="230" rx="40" fill="none" stroke="#fff" stroke-width="8"/>` : ''}
 <text x="540" y="${top + 50}" font-size="${n.length > 16 ? 62 : pic ? 70 : 100}" font-weight="800" fill="#fff">${x(n)}</text>${tag && !pic ? `<text x="540" y="${top + 125}" font-size="46" fill="#ffd9df">${x(tag)}</text>` : ''}
 <rect x="40" y="845" width="1000" height="140" rx="26" fill="#14060a"/><text x="540" y="905" font-size="${w.length > 24 ? 36 : 46}" font-weight="800" fill="#fff">${x(w)}</text>
-<text x="540" y="959" font-size="34" fill="#ffd02e">${worth ? x(`Ink'te yaklaşık ${worth} varlığı var`) : 'Listendeki büyük cüzdan'}</text></svg>`;
+<text x="540" y="959" font-size="34" fill="#ffd02e">${worth ? x(`Ink'te yaklaşık ${worth} varlığı var`) : team ? 'Beklediğin ekip' : 'Listendeki büyük cüzdan'}</text></svg>`;
 }
 
 const png = async svg => {
