@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard } from './card.js';
-import { enrich, render, isSerial, esc, eth, market, ethUsdPrice } from './info.js';
+import { enrich, render, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -30,7 +30,6 @@ const cfg = {
   seadrop: env('SEADROP', '0') === '1',
   teamMinMcap: num('TEAM_MIN_MCAP', 50000),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
-  maxDevCollections: num('MAX_DEV_COLLECTIONS', 5),
   devMinUsd: num('DEV_MIN_USD', 200000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
@@ -91,7 +90,6 @@ async function compose(a) {
   const e = a.entity;
   const [info, trust] = await Promise.all([enrich(chain, e, cfg),
     e.token ? Promise.race([analyze(chain, e, cfg).catch(x => { log('risk analizi yapılamadı:', x.message); return null; }), sleep(25000).then(() => null)]) : null]);
-  if (isSerial(a, info, cfg.maxDevCollections)) return null;
   info.trust = trust;
   const msg = { ...render(a, info, cfg), photo: info.photo };
   if (!trust) return [msg];
@@ -115,7 +113,6 @@ async function sendLoop() {
     if (!a) { await sleep(500); continue; }
     try {
       const msgs = await compose(a);
-      if (!msgs) { log('atlandı, seri koleksiyoncu:', a.entity.name); state.outbox.shift(); save(); continue; }
       await deliver(owner(), a, undefined, msgs);
       for (const [g, thread] of Object.entries(state.groups)) await deliver(g, a, thread || undefined, msgs).catch(x => {
         log('gruba gönderilemedi:', x.message);
@@ -153,7 +150,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 🧬 en az ${cfg.teamMinMcap / 1000}K dolarlık bir tokenın ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
 ♻️ böyle bir token yakılarak NFT'ye dönüşünce
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
-🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
+${cfg.seadrop ? '' : '🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar

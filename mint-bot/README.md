@@ -13,7 +13,6 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 💎🛠 Listede olmasa da Ink'te 200 bin dolardan fazla varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
 - 🧬 Tutmuş tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (`makers.json` + botun kendi gördükleri)
 - 💰 Projenin kendi istediği tokenla (yakarak) yapılan mintler de ödeme sayılır; o token en az 50.000 dolar değerde (`TEAM_MIN_MCAP`), havuzunda en az 10.000 dolar olmalı
-- 🚫 OpenSea'de 5'ten fazla koleksiyon çıkarmış dev'in projesi gönderilmez (`MAX_DEV_COLLECTIONS`)
 - 🚫 Mint yeri OpenSea (SeaDrop) olan NFT'ler gönderilmez (`SEADROP=1` açar)
 - 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
 - ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca
