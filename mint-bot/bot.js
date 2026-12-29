@@ -28,6 +28,7 @@ const cfg = {
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   seadrop: env('SEADROP', '0') === '1',
+  teamMinMcap: num('TEAM_MIN_MCAP', 100000),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
   maxDevCollections: num('MAX_DEV_COLLECTIONS', 5),
   devMinUsd: num('DEV_MIN_USD', 200000),
@@ -95,7 +96,7 @@ async function compose(a) {
   const msg = { ...render(a, info, cfg), photo: info.photo };
   if (!trust) return [msg];
   const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`, mcap = (info.market ?? a.market)?.mcap;
-  const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, sub: `${e.nft ? 'Token + NFT' : 'Token'}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
+  const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, sub: `${e.nft ? 'Token + NFT' : 'Token'}${a.buy?.via && a.buy.nftCount ? ` · ${a.buy.paidWith} ${a.buy.via.burn ? 'yakımıyla' : 'ile'} mint` : ''}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
     .catch(x => { log('risk kartı çizilemedi:', x.message); return null; });
   if (!photo) return [msg];
   // NFT'li projede NFT resmi olduğu gibi kalır, kart arkasından gelir. Düz tokenda kart bildirimin kendi görselidir.
@@ -150,7 +151,8 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
 🐋 bakiyesi en az ${eth(cfg.whaleWei)} ETH olan biri alınca
 🔥 ${cfg.nftMinBuyers} farklı kişi NFT alınca
-🧬 tutmuş bir projenin ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
+🧬 en az ${cfg.teamMinMcap / 1000}K dolarlık bir tokenın ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
+♻️ böyle bir token yakılarak NFT'ye dönüşünce
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
 🚫 OpenSea'de ${cfg.maxDevCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem${cfg.seadrop ? '' : '\n🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 

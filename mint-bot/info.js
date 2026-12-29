@@ -164,7 +164,8 @@ const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.ro
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
 export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalance, wealth, gifted, prev, market: mk }, info, cfg) {
-  if (prev) info = { ...info, site: info.site ?? prev.site, x: info.x ?? prev.x };
+  const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
+  if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
     founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
@@ -183,6 +184,11 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
     const amount = b.paidUsd ? (Number(b.paid) / 10 ** b.paidDec).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : b.paidWith === 'ETH' || b.paidWith === 'WETH' ? eth(b.paid) : String(Number(b.paid) / 1e6);
     const free = b.nftCount > 1 && b.paidWith === 'ETH' ? ` (tanesi ~${eth(BigInt(b.paid) / BigInt(b.nftCount))})` : '';
     L.push(`💰 Son alım: ${amount} ${esc(b.paidWith)}${b.paidUsd ? ` (~$${Math.round(b.paidUsd).toLocaleString('tr-TR')})` : ''}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
+    if (b.via && b.nftCount) {
+      const coin = clean(b.paidWith, 15), form = e.token ? 'NFT dönüşümü (404)' : 'NFT dönüşümü', each = (Number(b.paid) / 10 ** b.paidDec / b.nftCount).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+      L.push(`♻️ <b>${b.via.burn ? 'Token yakımı' : 'Token ödemesi'} → ${form}</b>`,
+        `1 NFT = ${each} ${coin}${b.via.burn ? ` · ${b.via.burn >= 99 ? 'tamamı' : `%${b.via.burn}'i`} yakılıyor` : ''}`, `🪙 ${coin} şu an ${usd(b.via.mcap)} değerde`);
+    }
     L.push(`👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   }
   if (gifted && big?.length) L.push('🐳 Listenden alanlar:');
@@ -190,6 +196,8 @@ export function render({ entity: e, buy: b, reasons, who, wallet, big, devBalanc
   const m = info.market ?? mk;
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }
+  const handle = team?.x && /^https:\/\/(?:x|twitter)\.com\/(\w{1,15})\/?$/.exec(team.x)?.[1];
+  if (handle) L.push(`𝕏 Ekip: <a href="https://x.com/${handle}">@${handle}</a>`);
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
   if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış`);
   const t = info.trust;

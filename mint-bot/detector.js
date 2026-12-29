@@ -2,7 +2,7 @@
 import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString, hex, RpcError } from './chain.js';
 
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
-const ZERO_ADDR = '0x' + '0'.repeat(40);
+const ZERO_ADDR = '0x' + '0'.repeat(40), DEAD = '0x' + '0'.repeat(36) + 'dead';
 
 export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {} });
 
@@ -162,7 +162,7 @@ export class Detector {
     let prev = null;
     for (const t of tokens) {
       const m = await this.cfg.market?.(t);
-      if (m?.mcap >= 50000 && m.liq >= 10000 && !(prev?.mcap >= m.mcap)) prev = { address: t, mcap: m.mcap, site: m.site ?? null, x: m.x ?? null };
+      if (m?.mcap >= (this.cfg.teamMinMcap ?? 100000) && m.liq >= 10000 && !(prev?.mcap >= m.mcap)) prev = { address: t, mcap: m.mcap, site: m.site ?? null, x: m.x ?? null };
     }
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     if (!prev || past.length >= 3) return false;
@@ -330,7 +330,7 @@ export class Detector {
     const tokens = moves.filter(l => l.kind === 'token' && l.address === g.address && l.to === g.to);
     return {
       tokenAmount: tokens.reduce((x, l) => x + l.amount, 0n).toString().replace(/^0$/, ''),
-      ...(app?.usd && { paidDec: app.dec, paidUsd: app.usd }),
+      ...(app?.usd && { paidDec: app.dec, paidUsd: app.usd, via: app.via }),
       tx: g.tx, block: g.block, buyer: g.to, paid: wei.toString(), paidWith,
       nftCount: Number(nfts.reduce((x, l) => x + l.amount, 0n)), nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
@@ -343,7 +343,10 @@ export class Detector {
     let best = null;
     for (const [a, amount] of [...sent].slice(0, 4)) {
       const t = await this.payable(a), usd = t && Number(amount) / 10 ** t.dec * t.price;
-      if (usd >= 1 && !(best?.usd >= usd)) best = { amount, symbol: t.symbol, dec: t.dec, usd };
+      // Küçük tokenla yapılan mintler ilgi görmemiş sayılır.
+      if (!(usd >= 1) || !(t.mcap >= (this.cfg.teamMinMcap ?? 100000)) || best?.usd >= usd) continue;
+      const burned = moves.filter(l => l?.address === a && (l.to === ZERO_ADDR || l.to === DEAD)).reduce((x, l) => x + l.amount, 0n);
+      best = { amount, symbol: t.symbol, dec: t.dec, usd, via: { address: a, mcap: t.mcap, site: t.site, x: t.x, burn: Math.min(100, Number(burned * 100n / amount)) } };
     }
     return best;
   }
@@ -356,7 +359,7 @@ export class Detector {
     let v = null;
     if (m?.liq >= 10000 && m.price > 0) {
       const [dec, symbol] = await Promise.all([this.chain.call(a, SEL.decimals), this.chain.call(a, SEL.symbol)]);
-      if (dec?.length === 66 && BigInt(dec) <= 36n) v = { price: m.price, dec: Number(BigInt(dec)), symbol: decodeString(symbol).slice(0, 12) || 'token' };
+      if (dec?.length === 66 && BigInt(dec) <= 36n) v = { price: m.price, mcap: m.mcap ?? 0, site: m.site ?? null, x: m.x ?? null, dec: Number(BigInt(dec)), symbol: decodeString(symbol).slice(0, 12) || 'token' };
     }
     if (this.prices.size > 2000) this.prices.clear();
     this.prices.set(a, { at: Date.now(), v });
@@ -449,7 +452,7 @@ export class Detector {
     return {
       tokenAmount: got.filter(l => l.kind === 'token').reduce((s, l) => s + l.amount, 0n).toString().replace(/^0$/, ''),
       tx: g.tx, block: g.block, buyer, to: tx.to.toLowerCase(), selector: (tx.input ?? '0x').slice(0, 10),
-      ...(alt && { paidDec: alt.dec, paidUsd: alt.usd }),
+      ...(alt && { paidDec: alt.dec, paidUsd: alt.usd, via: alt.via }),
       paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
       nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
