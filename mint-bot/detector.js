@@ -162,7 +162,7 @@ export class Detector {
     let prev = null;
     for (const t of tokens) {
       const m = await this.cfg.market?.(t);
-      if (m?.mcap >= (this.cfg.teamMinMcap ?? 100000) && m.liq >= 10000 && !(prev?.mcap >= m.mcap)) prev = { address: t, mcap: m.mcap, site: m.site ?? null, x: m.x ?? null };
+      if (m?.mcap >= (this.cfg.teamMinMcap ?? 50000) && m.liq >= 10000 && !(prev?.mcap >= m.mcap)) prev = { address: t, mcap: m.mcap, site: m.site ?? null, x: m.x ?? null };
     }
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     if (!prev || past.length >= 3) return false;
@@ -344,7 +344,7 @@ export class Detector {
     for (const [a, amount] of [...sent].slice(0, 4)) {
       const t = await this.payable(a), usd = t && Number(amount) / 10 ** t.dec * t.price;
       // Küçük tokenla yapılan mintler ilgi görmemiş sayılır.
-      if (!(usd >= 1) || !(t.mcap >= (this.cfg.teamMinMcap ?? 100000)) || best?.usd >= usd) continue;
+      if (!(usd >= 1) || !(t.mcap >= (this.cfg.teamMinMcap ?? 50000)) || best?.usd >= usd) continue;
       const burned = moves.filter(l => l?.address === a && (l.to === ZERO_ADDR || l.to === DEAD)).reduce((x, l) => x + l.amount, 0n);
       best = { amount, symbol: t.symbol, dec: t.dec, usd, via: { address: a, mcap: t.mcap, site: t.site, x: t.x, burn: Math.min(100, Number(burned * 100n / amount)) } };
     }

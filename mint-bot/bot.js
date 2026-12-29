@@ -28,7 +28,7 @@ const cfg = {
   maxAgeHours: num('MAX_AGE_HOURS', 72), maxHolders: num('MAX_HOLDERS', 200), maxEarlyBuyers: num('MAX_EARLY_BUYERS', 40),
   watchTokens: env('ALL_TOKENS', '0') === '1', openseaKey: env('OPENSEA_API_KEY', ''),
   seadrop: env('SEADROP', '0') === '1',
-  teamMinMcap: num('TEAM_MIN_MCAP', 100000),
+  teamMinMcap: num('TEAM_MIN_MCAP', 50000),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
   maxDevCollections: num('MAX_DEV_COLLECTIONS', 5),
   devMinUsd: num('DEV_MIN_USD', 200000),
