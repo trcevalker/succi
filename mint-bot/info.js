@@ -61,8 +61,8 @@ export function parseCreated(html) {
   const s = html.replaceAll('\\"', '"');
   let best = null;
   for (const m of s.matchAll(/userCreatedCollections":\{"items":\[(.*?)\](?:,"nextPageCursor":(null|"[^"]*"))?/gs)) {
-    const n = new Set([...m[1].matchAll(/"slug":"([^"]+)"/g)].map(x => x[1])).size;
-    if (m[2] !== undefined && (!best || n > best.n)) best = { n, more: m[2] !== 'null' };
+    const slugs = [...new Set([...m[1].matchAll(/"slug":"([^"]+)"/g)].map(x => x[1]))], n = slugs.length;
+    if (m[2] !== undefined && (!best || n > best.n)) best = { n, more: m[2] !== 'null', slugs };
   }
   return best;
 }
@@ -78,6 +78,33 @@ export async function createdBy(addr, fetchFn = fetch) {
     if (v) createdCache.set(addr, { at: Date.now(), v });
     return v;
   } catch { return null; }
+}
+
+// Koleksiyonun OpenSea sayfasındaki sahip sayısı. Okunamazsa null.
+const ownersCache = new Map();
+export async function ownerCount(slug, fetchFn = fetch) {
+  const hit = ownersCache.get(slug);
+  if (hit && Date.now() - hit.at < 36e5) return hit.v;
+  try {
+    const r = await fetchFn(`https://opensea.io/collection/${encodeURIComponent(slug)}`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
+    const m = r.ok && (await r.text()).match(/\\?"ownerCount\\?":(\d+)/);
+    if (!m) return null;
+    if (ownersCache.size > 1000) ownersCache.clear();
+    ownersCache.set(slug, { at: Date.now(), v: Number(m[1]) });
+    return Number(m[1]);
+  } catch { return null; }
+}
+
+// Kimsenin almadığı ya da yalnız bir cüzdanda duran koleksiyonlar denemedir, sınıra sayılmaz. Okunamayan sayılır.
+// Denemeler çıkınca sınır aşılmıyorsa ya da kesin aşılıyorsa durur.
+export async function dropTests(created, max, owners = ownerCount) {
+  if (created.more) return created; // tek sayfaya sığmıyor, kalanı görülemez
+  let tests = 0, real = 0;
+  const slugs = created.slugs ?? [];
+  for (let i = 0; i < slugs.length && real <= max && created.n - tests > max; i += 3) {
+    for (const n of await Promise.all(slugs.slice(i, i + 3).map(s => owners(s)))) n !== null && n <= 1 ? tests++ : real++;
+  }
+  return { ...created, n: created.n - tests, tests };
 }
 
 // Seri koleksiyon basan dev'in projesi gönderilmez. Takip edilen ya da listedeki kişinin kendi projesi istisna.
@@ -175,7 +202,7 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     fast: `⚡ <b>Düşükten girip katlayan cüzdan aldı</b> (${clean(hunter, 40)})`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Çok zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
@@ -202,7 +229,7 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
   const handle = team?.x && /^https:\/\/(?:x|twitter)\.com\/(\w{1,15})\/?$/.exec(team.x)?.[1];
   if (handle) L.push(`𝕏 Ekip: <a href="https://x.com/${handle}">@${handle}</a>`);
   if (!b && wallet) L.push(`👤 Cüzdan: <a href="${ex}/address/${wallet}">${short(wallet)}</a>`);
-  if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış`);
+  if (info.created) L.push(`🧑‍💻 Dev OpenSea'de ${info.created.n}${info.created.more ? '+' : ''} koleksiyon çıkarmış${info.created.tests ? ` (denemeler hariç)` : ''}`);
   const t = info.trust;
   if (t) L.push(`${DOT[t.level]} <b>Güven puanı: ${t.total ?? '?'}${t.total == null ? '' : '/100'}</b> · ${esc(t.verdict)}`);
   L.push('', '<b>Nereden alınır?</b>');

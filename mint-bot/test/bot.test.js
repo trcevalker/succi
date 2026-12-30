@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, parseCreated, isSerial, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, dropTests, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
 import { Telegram } from '../telegram.js';
@@ -150,8 +150,10 @@ test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', asy
   assert.equal((await run({ ...rich, conf: { bigWallets: {} } })).alerts.length, 0); // zengin ama listede değil
   assert.equal((await run({ ...rich, conf: { walletUsd: { [DEV]: 900 } }, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
   assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
-  const usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 200000, wealth: async () => v } });
-  assert.equal((await usd(199000)).alerts.length, 0);
+  const asked = [], usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 25000, wealth: async (x, b) => { asked.push(b); return v; } } });
+  assert.equal((await usd(24999)).alerts.length, 0);
+  assert.equal((await usd(25000)).alerts[0].reasons[0], 'bigdev');
+  assert.ok(asked.length && asked.every(b => b === 1e6)); // varlık kurulduğu andaki haliyle sorulur
   const r = (await usd(310000)).alerts;
   assert.deepEqual(r.map(x => x.reasons), [['bigdev'], ['founder']]);
   assert.ok(render(r[0], {}, cfg).text.includes('~$310K'));
@@ -189,9 +191,19 @@ test('güven puanı: açık LP ve satılamayan token yüksek puan alamaz, bilinm
   const e = { nft: null, token: TOK, name: 'T', symbol: 'T', buyers: [] };
   assert.ok(render({ entity: e, reasons: ['manual'] }, { trust: score(good) }, cfg).text.includes('Güven puanı: 100/100'));
 });
+test('deneme koleksiyonları sınıra sayılmaz', async () => {
+  const c = n => ({ n, more: false, slugs: Array.from({ length: n }, (_, i) => `s${i}`) }), a = { entity: { nft: NFT }, reasons: ['buyers'] };
+  const check = async (n, owners) => { const created = await dropTests(c(n), 10, async s => owners(Number(s.slice(1)))); return [created.n, isSerial(a, { created }, 10)]; };
+  assert.deepEqual(await check(13, i => (i < 3 ? i % 2 : 50)), [10, false]); // 3 deneme, 10 gerçek
+  assert.deepEqual(await check(13, i => (i < 2 ? 1 : 50)), [11, true]); // 11 gerçek
+  assert.equal((await dropTests({ ...c(40), more: true }, 10, async () => 0)).n, 40);
+  assert.deepEqual(await check(12, () => null), [12, true]); // okunamayan sayılır
+  const page = v => async () => ({ ok: true, text: async () => `x{\\"totalSupply\\":3,\\"ownerCount\\":${v}}` });
+  assert.deepEqual([await ownerCount('t-bir', page(1)), await ownerCount('t-cok', page(223)), await ownerCount('t-yok', async () => ({ ok: false }))], [1, 223, null]);
+});
 test('dev geçmişi gösterilir', () => {
   const page = k => `x{\\"userCreatedCollections\\":{\\"items\\":[${Array.from({ length: k }, (_, i) => `{\\"slug\\":\\"s${i}\\"}`)}],\\"nextPageCursor\\":null}}`;
-  assert.deepEqual([parseCreated(page(12)), parseCreated(page(0)), parseCreated('<html>')], [{ n: 12, more: false }, { n: 0, more: false }, null]);
+  assert.deepEqual([parseCreated(page(12)), parseCreated(page(0)), parseCreated('<html>')], [{ n: 12, more: false, slugs: Array.from({ length: 12 }, (_, i) => `s${i}`) }, { n: 0, more: false, slugs: [] }, null]);
   const e = { nft: NFT, token: null, name: 'N', symbol: '', buyers: [1, 2, 3] }, a = reasons => ({ entity: e, reasons });
   const bad = { created: { n: 38, more: false }, x: 'https://x.com/ornek' };
   const ser = (n, ...r) => isSerial(a(r), { created: n == null ? null : { n } }, 10);

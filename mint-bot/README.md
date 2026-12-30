@@ -10,13 +10,13 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 🎁 Bir projenin tokenını satın alan 3 kişiye NFT'si sonradan gelince (rastgele airdrop sayılmaz)
 - 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca (`values.json`'a göre 5.000 dolar üstü varlığı olanlarda 🔴 kırmızı alarm görseli), sonra kendi projesinden alınca
 - 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
-- 💎🛠 Listede olmasa da Ink'te 200 bin dolardan fazla varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
+- 💎🛠 Listede olmasa da Ink'te 25 bin dolar ve üstü varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`)
 - ⚡ `fast.json`'daki erken avcılardan biri 25K doların (`FAST_MAX_MCAP`) altındaki yeni bir projeyi tek başına alınca bile bildirilir.
 - 🔕 `quiet.json`'daki cüzdanların alımları sayılmaz, yalnız çıkardıkları projeler bildirilir.
 - ⏳ `teams.json`'daki, token çıkarması beklenen ekipler proje çıkarınca kırmızı alarm gelir. Alımları büyük cüzdan sayılmaz.
 - 🧬 Tutmuş tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (`makers.json` + botun kendi gördükleri)
 - 💰 Projenin kendi istediği tokenla (yakarak) yapılan mintler de ödeme sayılır; o token en az 50.000 dolar değerde (`TEAM_MIN_MCAP`), havuzunda en az 10.000 dolar olmalı
-- 🚫 OpenSea'de 10'dan fazla koleksiyon çıkarmış dev'in projesi gönderilmez (`MAX_COLLECTIONS`)
+- 🚫 OpenSea'de 10'dan fazla koleksiyon çıkarmış dev'in projesi gönderilmez (`MAX_COLLECTIONS`). Kimsenin almadığı ya da tek cüzdanda duran denemeler sayılmaz
 - 🚫 Mint yeri OpenSea (SeaDrop) olan NFT'ler gönderilmez (`SEADROP=1` açar)
 - 🐳 Büyük Ink projelerinin en büyük holder'larından (`wallets.json`) en az 2'si aynı yeni projeyi alınca
 - ⭐ `/takip` ile eklediğin cüzdan yeni bir projeyi alınca ya da yeni kontrat çıkarınca

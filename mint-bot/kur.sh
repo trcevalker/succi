@@ -39,6 +39,7 @@ main() {
     token=${BASH_REMATCH[0]}
     (umask 077; sed "s/^BOT_TOKEN=.*/BOT_TOKEN=$token/" "$dir/.env.example" > "$dir/.env")
   fi
+  sed -i 's/^DEV_MIN_USD=200000$/DEV_MIN_USD=25000/' "$dir/.env" # eski varsayılan, elle değiştirilen değere dokunulmaz
   id inkbot >/dev/null 2>&1 || useradd --system --home-dir "$dir" --shell /usr/sbin/nologin inkbot
   chown -R inkbot: "$dir"
 

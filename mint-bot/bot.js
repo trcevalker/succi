@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, alarmTitle, esc, eth, market, ethUsdPrice } from './info.js';
+import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -31,7 +31,7 @@ const cfg = {
   teamMinMcap: num('TEAM_MIN_MCAP', 50000),
   maxCollections: num('MAX_COLLECTIONS', 10),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
-  devMinUsd: num('DEV_MIN_USD', 200000),
+  devMinUsd: num('DEV_MIN_USD', 25000),
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
@@ -96,6 +96,7 @@ async function compose(a) {
   const e = a.entity;
   const [info, trust] = await Promise.all([enrich(chain, e, cfg),
     e.token ? Promise.race([analyze(chain, e, cfg).catch(x => { log('risk analizi yapılamadı:', x.message); return null; }), sleep(25000).then(() => null)]) : null]);
+  if (isSerial(a, info, cfg.maxCollections)) info.created = await dropTests(info.created, cfg.maxCollections);
   if (isSerial(a, info, cfg.maxCollections)) return null;
   info.trust = trust;
   const msg = { ...render(a, info, cfg), photo: info.photo };
@@ -155,7 +156,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 ⚡ Düşükten girip katlayan ${cfg.fast.length} cüzdandan biri ${cfg.fastMaxMcap / 1000}K doların altındaki yeni bir projeyi tek başına alınca bile
 🔕 Alımları başarısız çıkan ${cfg.quiet.length} cüzdanın alımını saymam, token basarlarsa haber veririm
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
-💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolardan fazla varlığı olan biri proje çıkarınca
+💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
@@ -164,7 +165,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 🧬 en az ${cfg.teamMinMcap / 1000}K dolarlık bir tokenın ekibi yeni NFT ya da Token + NFT kontratı kurunca (çoğu zaman mint açılmadan)
 ♻️ böyle bir token yakılarak NFT'ye dönüşünce
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
-🚫 OpenSea'de ${cfg.maxCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem
+🚫 OpenSea'de ${cfg.maxCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem (kimsenin almadığı denemeler sayılmaz)
 ${cfg.seadrop ? '' : '🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 
 /takip 0x... İsim - cüzdanı takip et

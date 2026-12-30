@@ -184,7 +184,7 @@ export class Detector {
     let wealth = null;
     if (!label) { // listede yok: ancak çok zenginse
       if (!a || !this.cfg.devMinUsd) return;
-      wealth = await this.cfg.wealth(a).catch(() => 0); // okunamadıysa bildirme
+      wealth = await this.cfg.wealth(a, d.bornBlock).catch(() => 0); // okunamadıysa bildirme
       if (!(wealth >= this.cfg.devMinUsd)) return;
     }
     const bal = await this.chain.balance(a, d.bornBlock);

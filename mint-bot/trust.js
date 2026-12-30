@@ -9,14 +9,14 @@ const w = x => BigInt(x).toString(16).padStart(64, '0'), burned = a => a === DEA
 const balances = (chain, token, addrs) => multiBalance(chain, addrs.map(a => [token, a]));
 
 // [token, cüzdan] çiftlerinin bakiyeleri, tek istekte 250 tane
-export async function multiBalance(chain, addrs) {
+export async function multiBalance(chain, addrs, block) {
   const out = [];
   for (let i = 0; i < addrs.length; i += 250) {
     const part = addrs.slice(i, i + 250), n = part.length;
     // tryAggregate(false, [(token, balanceOf(adres))]): her kayıt 160 bayt
     const heads = part.map((_, k) => w(n * 32 + k * 160)).join('');
     const body = part.map(([t, a]) => w(t) + w(64) + w(36) + ('70a08231' + w(a)).padEnd(128, '0')).join('');
-    const r = (await chain.call(MULTICALL, '0xbce38bd7' + w(0) + w(64) + w(n) + heads + body))?.slice(2);
+    const r = (await chain.call(MULTICALL, '0xbce38bd7' + w(0) + w(64) + w(n) + heads + body, block))?.slice(2);
     if (!r) throw new Error('bakiyeler okunamadı');
     const at = p => Number('0x' + r.slice(p * 2, p * 2 + 64)), base = at(0) + 32;
     for (let k = 0; k < n; k++) {

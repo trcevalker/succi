@@ -110,8 +110,8 @@ export class Chain {
   }
 
   // Kontratta bu fonksiyon yoksa null döner.
-  async call(to, data) {
-    try { return await this.rpc('eth_call', [{ to, data }, 'latest']); }
+  async call(to, data, block) {
+    try { return await this.rpc('eth_call', [{ to, data }, block ? hex(block) : 'latest']); }
     catch (e) { if (e instanceof RpcError) return null; throw e; }
   }
 
