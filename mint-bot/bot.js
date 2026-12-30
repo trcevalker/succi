@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice } from './info.js';
+import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -31,7 +31,7 @@ const cfg = {
   teamMinMcap: num('TEAM_MIN_MCAP', 50000),
   maxCollections: num('MAX_COLLECTIONS', 10),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
-  devMinUsd: num('DEV_MIN_USD', 25000),
+  devMinUsd: num('DEV_MIN_USD', 25000), devMinFollowers: num('DEV_MIN_FOLLOWERS', 1000), followers: followersOf,
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
   bigWallets: JSON.parse(readFileSync(new URL('wallets.json', import.meta.url), 'utf8')), market, ethUsd,
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
@@ -157,6 +157,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 🔕 Alımları başarısız çıkan ${cfg.quiet.length} cüzdanın alımını saymam, token basarlarsa haber veririm
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
 💎🛠 Listede olmasa da toplam ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca (Ink, Ethereum, Base, Robinhood, BNB, Avalanche, HyperEVM). OpenSea mintleri dahil, aşağıdaki 🚫 kurallar ona uygulanmaz
+🌟🛠 OpenSea'de ${cfg.devMinFollowers} ve üstü takipçisi olan biri proje çıkarınca, OpenSea minti olsa bile
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:

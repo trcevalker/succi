@@ -11,6 +11,7 @@ Telegram'dan resimli ve butonlu haber verir. Cüzdanına bağlanmaz, senin adın
 - 🐋🛠 `wallets.json` listesindeki bir cüzdan yeni proje çıkarınca (`values.json`'a göre 5.000 dolar üstü varlığı olanlarda 🔴 kırmızı alarm görseli), sonra kendi projesinden alınca
 - 🛡 Tokenı olan her bildirimde risk kartı: güven puanı, LP kimde, satış, dağılım, DEX ödemesi (`trust.js`, `card.js`)
 - 💎🛠 Listede olmasa da toplam 25 bin dolar ve üstü varlığı olan bir cüzdan proje çıkarınca (`DEV_MIN_USD`). Sayılanlar: Ink, Ethereum, Base, Robinhood'da ETH + dolar; BNB, Avalanche, HyperEVM'de ağın kendi parası. OpenSea mintleri de bildirilir, 🚫 kuralları ona uygulanmaz.
+- 🌟🛠 OpenSea profilinde 1000 ve üstü takipçisi olan biri proje çıkarınca, OpenSea minti olsa bile (`DEV_MIN_FOLLOWERS`)
 - ⚡ `fast.json`'daki erken avcılardan biri 25K doların (`FAST_MAX_MCAP`) altındaki yeni bir projeyi tek başına alınca bile bildirilir.
 - 🔕 `quiet.json`'daki cüzdanların alımları sayılmaz, yalnız çıkardıkları projeler bildirilir.
 - ⏳ `teams.json`'daki, token çıkarması beklenen ekipler proje çıkarınca kırmızı alarm gelir. Alımları büyük cüzdan sayılmaz.

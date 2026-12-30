@@ -80,6 +80,27 @@ export async function createdBy(addr, fetchFn = fetch) {
   } catch { return null; }
 }
 
+// OpenSea takipçi sayısı: { n, name }. Okunamazsa null. Adres sayfası hep 0 gösterir; asıl profil oradaki hesap numarasıyla açılır.
+const fansCache = new Map();
+export async function followersOf(addr, fetchFn = fetch) {
+  const hit = fansCache.get(addr);
+  if (hit && Date.now() - hit.at < 36e5) return hit.v;
+  const page = async p => {
+    const r = await fetchFn(`https://opensea.io/${p}/created`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
+    return r.ok ? (await r.text()).replaceAll('\\"', '"').match(/"address":"0x[0-9a-fA-F]{40}","accountId":(?:null|"(\w+)").*?"username":(?:null|"([^"]*)").*?"followerCount":(\d+)/s) : null;
+  };
+  try {
+    const first = await page(addr);
+    if (!first) return null;
+    const m = first[1] ? await page(first[1]) : first;
+    if (!m || m[1] !== first[1]) return null;
+    const v = { n: Number(m[3]), name: m[2] && !m[2].startsWith('0x') ? m[2] : null };
+    if (fansCache.size > 1000) fansCache.clear();
+    fansCache.set(addr, { at: Date.now(), v });
+    return v;
+  } catch { return null; }
+}
+
 // Koleksiyonun OpenSea sayfasındaki sahip sayısı. Okunamazsa null.
 const ownersCache = new Map();
 export async function ownerCount(slug, fetchFn = fetch) {
@@ -193,7 +214,8 @@ export const alarmTitle = (kind, team) => team ? ALARM[kind].replace('BALİNA', 
 const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, devBalance, wealth, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
+  const fansText = fans && `${fans.n.toLocaleString('tr-TR')} takipçi${fans.name ? ` (${clean(fans.name, 40)})` : ''}`;
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
@@ -203,7 +225,7 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     fast: `⚡ <b>Düşükten girip katlayan cüzdan aldı</b> (${clean(hunter, 40)})`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · toplam ~$${Math.round(wealth.usd / 1e3)}K varlığı var (${Object.entries(wealth.by).filter(([, v]) => v >= 1000).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} $${Math.round(v / 1e3)}K`).join(', ')})` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · toplam ~$${Math.round(wealth.usd / 1e3)}K varlığı var (${Object.entries(wealth.by).filter(([, v]) => v >= 1000).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} $${Math.round(v / 1e3)}K`).join(', ')})${fans ? ` · OpenSea'de ${fansText}` : ''}` : fans ? `🌟🛠 <b>OpenSea'de tanınan biri yeni proje çıkardı</b> · ${fansText}` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };

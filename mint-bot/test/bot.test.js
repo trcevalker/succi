@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, parseCreated, isSerial, dropTests, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, dropTests, followersOf, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { wealthReader } from '../wealth.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
@@ -357,4 +357,23 @@ test('zengin dev: OpenSea minti ve seri üretim kuralları uygulanmaz', async ()
   assert.deepEqual([listed.length, listed[0].who, listed[0].wealth], [1, 'HKT #1', null]);
   assert.equal((await run({ usd: 24000, calls: sea, big: { [DEV]: 'HKT #1' } })).length, 0); // listede ama parası yok: OpenSea kuralı geçerli
   assert.equal((await run({ usd: 24000, launches: busy, big: { [DEV]: 'HKT #1' } })).length, 0);
+});
+test('OpenSea takipçisi çok olan dev: OpenSea minti olsa da bildirilir', async () => {
+  const run = async ({ f, usd = 0, launches = {} }) => {
+    const s = setup({ logs: [nft('0xdep', DEV)], txs: { '0xdep': { from: DEV } }, creator: DEV, calls: { [NFT + SEL.name]: nameHex('Ünlü NFT'), [NFT + SEL.isSeaDrop]: pad(n(1)) },
+      conf: { bigWallets: {}, devMinUsd: 25000, wealth: async () => ({ usd, by: { Ink: usd }, missing: [] }), devMinFollowers: 1000, followers: async () => f, seadrop: false } });
+    s.det.state.launches = launches; s.det.chain.creation = async () => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run(); return s.alerts;
+  };
+  const text = async o => { const a = await run(o); return [a.length, a[0] && render(a[0], {}, cfg).text]; };
+  const [k, t] = await text({ f: { n: 1250, name: 'unlu' } });
+  assert.equal(k, 1); assert.ok(t.includes("OpenSea'de tanınan biri yeni proje çıkardı</b> · 1.250 takipçi (unlu)"));
+  assert.equal((await run({ f: { n: 999, name: null } })).length, 0);
+  assert.equal((await run({ f: null })).length, 0);
+  assert.equal((await run({ f: { n: 1250, name: null }, launches: { [DEV]: [999000, 999001, 999002] } })).length, 0); // haftada 3 sınırı takipçide geçerli
+  const [r, both] = await text({ f: { n: 1250, name: null }, usd: 60000 });
+  assert.equal(r, 1); assert.ok(both.includes("(Ink $60K) · OpenSea'de 1.250 takipçi"));
+  const page = (kind, name, c) => `x{\\"address\\":\\"${DEV}\\",\\"accountId\\":\\"abc1\\",\\"kind\\":\\"${kind}\\",\\"username\\":\\"${name}\\",\\"followerCount\\":${c}}`;
+  const web = async u => ({ ok: true, text: async () => (u.includes('/abc1/') ? page('ACCOUNT', 'unlu', 1250) : page('WALLET', DEV, 0)) });
+  assert.deepEqual(await followersOf(DEV, web), { n: 1250, name: 'unlu' });
+  assert.equal(await followersOf(NFT, async () => ({ ok: false })), null);
 });
