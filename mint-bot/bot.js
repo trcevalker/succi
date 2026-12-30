@@ -113,10 +113,10 @@ async function compose(a) {
   return a.alarm || (e.nft && info.photo) ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
 }
 
-async function deliver(chat, a, thread, msgs) {
+async function deliver(chat, a, thread, msgs, sure = false) {
   const [first, ...rest] = msgs ?? await compose(a);
-  await tg.send(chat, first, thread);
-  for (const m of rest) await tg.send(chat, m, thread).catch(x => log('risk kartı gönderilemedi:', x.message));
+  await (sure ? tg.sendSure(chat, first, thread) : tg.send(chat, first, thread));
+  for (const m of rest) await tg.sendSure(chat, m, thread).catch(x => log('risk kartı gönderilemedi:', x.message));
 }
 
 async function sendLoop() {
@@ -127,7 +127,7 @@ async function sendLoop() {
       const msgs = await compose(a);
       if (!msgs) { log('atlandı, seri koleksiyoncu:', a.entity.name); state.outbox.shift(); save(); continue; }
       await deliver(owner(), a, undefined, msgs);
-      for (const [g, thread] of Object.entries(state.groups)) await deliver(g, a, thread || undefined, msgs).catch(x => {
+      for (const [g, thread] of Object.entries(state.groups)) await deliver(g, a, thread || undefined, msgs, true).catch(x => {
         log('gruba gönderilemedi:', x.message);
         if (x.status === 403) delete state.groups[g]; // bot gruptan çıkarılmış
       });

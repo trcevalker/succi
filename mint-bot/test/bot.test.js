@@ -389,3 +389,12 @@ test('aracıyla alan listedeki cüzdan: tek başına bildirilmez, ikinci kişiyl
   };
   assert.deepEqual([await go(false), await go(true), await go(true, [])], [0, 1, 0]);
 });
+test('gruba gönderirken bağlantı koparsa tekrar denenir, reddedilen mesaj tekrarlanmaz', async () => {
+  const go = async answers => { let k = 0;
+    const tg = new Telegram('T', async () => { const a = answers[k++]; if (a === 'kop') throw new TypeError('fetch failed'); return { status: a, json: async () => ({ ok: a === 200, result: 'tamam', description: 'x' }) }; });
+    const r = await tg.sendSure(1, { text: 'a', photo: { type: 'image/png', body: Buffer.from('x') } }, undefined, [1, 1]).catch(e => e.message.includes('T/') ? 'token sızdı' : 'hata'); return [r, k]; };
+  assert.deepEqual(await go(['kop', 200]), ['tamam', 2]);
+  assert.deepEqual(await go(['kop', 502, 200]), ['tamam', 3]);
+  assert.deepEqual(await go(['kop', 'kop', 'kop', 200]), ['hata', 3]);
+  assert.deepEqual(await go([403, 200]), ['hata', 1]);
+});

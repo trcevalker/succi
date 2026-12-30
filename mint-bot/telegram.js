@@ -19,6 +19,14 @@ export class Telegram {
     }
   }
 
+  // Bağlantı koparsa ya da Telegram'da arıza varsa birkaç kez daha dener. Telegram'ın reddettiği mesaj (4xx) tekrarlanmaz.
+  async sendSure(chat, msg, thread, waits = [3000, 10000, 30000]) {
+    for (let i = 0; ; i++) {
+      try { return await this.send(chat, msg, thread); }
+      catch (e) { if ((e.status && e.status < 500) || i >= waits.length) throw e; await sleep(waits[i]); }
+    }
+  }
+
   // thread: grubun konu başlıkları açıksa hangi konuya yazılacağı
   async send(chat, { text, buttons, photo }, thread) {
     const markup = buttons?.length ? { inline_keyboard: buttons } : undefined;
