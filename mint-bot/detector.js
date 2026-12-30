@@ -335,7 +335,7 @@ export class Detector {
     if (!tx?.to || out.some(l => l.address === g.address)) return null;
     const own = tx.from.toLowerCase() === g.to ? BigInt(tx.value) : 0n;
     let pay = out.find(l => l.kind === 'token' && this.cfg.payTokens[l.address]), payer = g.to;
-    if (own < this.cfg.minPaymentWei && !pay && this.cfg.fast?.includes(g.to)) {
+    if (own < this.cfg.minPaymentWei && !pay && (this.cfg.fast?.includes(g.to) || this.cfg.relay?.includes(g.to))) {
       const r = this.relayed(g, moves);
       if (r) { pay = r; payer = r.from; }
     }

@@ -37,6 +37,7 @@ const cfg = {
   walletUsd: JSON.parse(readFileSync(new URL('values.json', import.meta.url), 'utf8')), // listedekilerin yaklaşık varlığı (29 Aralık 2026)
   quiet: JSON.parse(readFileSync(new URL('quiet.json', import.meta.url), 'utf8')), // alımı bildirilmeyen, yalnız çıkardığı proje bildirilenler
   fast: JSON.parse(readFileSync(new URL('fast.json', import.meta.url), 'utf8')), fastMaxMcap: num('FAST_MAX_MCAP', 25000), // düşük değerde tek alımı bile bildirilenler
+  relay: ['0x7396f3ff78596082a1fca3fd3d0e7e946c776c1d'], // aracıyla alan ama tek alımı bildirilmeyenler (sized)
   routers: ['0x836b336fca26913176efc45a5a6e5e72cd7bd13b'], // alımı cüzdan adına ödeyen aracı kontrat
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar

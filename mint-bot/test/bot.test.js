@@ -379,3 +379,13 @@ test('OpenSea takipçisi çok olan dev: OpenSea minti olsa da bildirilir', async
   const pump = async () => ({ ok: true, text: async () => `x{\\"address\\":\\"Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6\\",\\"accountId\\":null,\\"username\\":\\"0xchair\\",\\"followerCount\\":80848}` });
   assert.deepEqual(await followersOf(TOK, pump), { n: 80848, name: '0xchair' });
 });
+test('aracıyla alan listedeki cüzdan: tek başına bildirilmez, ikinci kişiyle birlikte sayılır', async () => {
+  const [a, b] = buyers(2), R = A('9'), USD = A('8'), usd = (tx, from) => ({ ...erc(tx, from, POOL, USD), data: pad(n(300n * 10n ** 6n)) });
+  const go = async (both, relay = [a]) => {
+    const s = setup({ logs: [erc('0x1', POOL, R), erc('0x1', R, a), ...(both ? [erc('0x2', POOL, b)] : [])], txs: { '0x1': { from: DEV }, '0x2': { from: b } },
+      receipts: { '0x1': [usd('0x1', R), erc('0x1', POOL, R), erc('0x1', R, a)], '0x2': [usd('0x2', b), erc('0x2', POOL, b)] },
+      conf: { watchTokens: false, payTokens: { [USD]: 'USDC' }, market: async () => ({ mcap: 15000 }), bigWallets: { [a]: 'sized', [b]: 'HKT listesi' }, bigMinWallets: 2, relay, routers: [R] } });
+    await s.run(); return s.alerts.length;
+  };
+  assert.deepEqual([await go(false), await go(true), await go(true, [])], [0, 1, 0]);
+});
