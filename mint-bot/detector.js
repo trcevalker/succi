@@ -122,7 +122,7 @@ export class Detector {
     if (twin) {
       twin[kind] = addr; s.index[addr] = twin.id;
       this.log(`eşleşti: ${twin.name} token + NFT`);
-      if (kind === 'nft') await this.checkSequel(twin, d); // tokenı önce, NFT'si sonra çıkmış
+      if (kind === 'nft' && !await this.checkSequel(twin, d) && twin.bigDev) await this.checkBigDev(twin, d, true); // tokenı önce, NFT'si sonra çıkmış
       if (twin.seadrop) await this.announce(twin, d); // NFT'si SeaDrop diye susulmuştu, tokenı çıkınca proje oldu
       return twin;
     }
@@ -138,7 +138,7 @@ export class Detector {
       const back = decodeAddr(await this.chain.call(d.partner, kind === 'nft' ? SEL.mirrorERC721 : SEL.baseERC20));
       if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
     }
-    if (!force && !await this.muted(e)) await this.announce(e, d);
+    if (!force) await (await this.muted(e) ? this.checkBigDev(e, d, true) : this.announce(e, d));
     this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
     return e;
   }
@@ -148,7 +148,7 @@ export class Detector {
     if (this.isAlarm(d.deployer)) return this.checkBigDev(e, d);
     const dev = this.state.watch[d.deployer];
     if (dev) await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['dev'], who: dev, wallet: d.deployer });
-    else if (!e.done && !await this.checkSequel(e, d)) await this.checkBigDev(e, d);
+    else if (e.done || !await this.checkSequel(e, d)) await this.checkBigDev(e, d, e.done);
   }
 
   // Tutmuş bir tokenı olan ekip yeni NFT/404 kontratı kurunca, mint açılmadan bildirilir (MNTA'nın ekibi => Mantas of the Deep).
@@ -172,28 +172,29 @@ export class Detector {
     return true;
   }
 
-  // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse Ink'teki varlığı DEV_MIN_USD doları geçmeli.
+  // Projeyi çıkaran cüzdan hazır listedeyse bildirilir. Listede değilse bütün ağlardaki (wealth.js) toplam varlığı DEV_MIN_USD doları geçmeli.
   listed(a) { return a && !this.state.unwatch[a] ? this.cfg.bigWallets?.[a] : undefined; }
   // Token çıkarması beklenen ekipler (teams.json). Alımları büyük cüzdan alımı sayılmaz, yalnız çıkardıkları bildirilir.
   team(a) { return a && !this.state.unwatch[a] ? this.cfg.teams?.[a] : undefined; }
   // Beklenen ekip ya da listedeki, varlığı 5.000 doların üstündeki cüzdan (values.json) proje çıkarırsa kırmızı alarm verilir.
   isAlarm(a) { return !!this.team(a) || !!this.listed(a) && (this.cfg.walletUsd?.[a] ?? Infinity) >= (this.cfg.alarmMinUsd ?? 5000); }
-  async checkBigDev(e, d) {
+  // onlyRich: başka kurala takılan proje (OpenSea minti gibi) yalnız çıkaranın varlığı DEV_MIN_USD'yi geçiyorsa bildirilir.
+  async checkBigDev(e, d, onlyRich = false) {
     const s = this.state, a = d.deployer;
     const team = this.team(a), label = team ?? this.listed(a);
     let wealth = null;
-    if (!label) { // listede yok: ancak çok zenginse
+    if (!label || onlyRich) { // listede yok: ancak zenginse
       if (!a || !this.cfg.devMinUsd) return;
-      wealth = await this.cfg.wealth(a, d.bornBlock).catch(() => 0); // okunamadıysa bildirme
-      if (!(wealth >= this.cfg.devMinUsd)) return;
+      wealth = await this.cfg.wealth(a, d.bornBlock).catch(() => null); // okunamadıysa bildirme
+      if (!(wealth?.usd >= this.cfg.devMinUsd)) return;
     }
     const bal = await this.chain.balance(a, d.bornBlock);
     const past = (s.launches[a] ?? []).filter(b => b > e.firstBlock - 7 * 24 * BLOCKS_PER_HOUR);
     s.launches[a] = [...past, e.firstBlock];
     const alarm = this.isAlarm(a);
-    if (past.length >= 3 && !alarm) return; // haftada 3'ten fazla proje çıkaran seri üretici
+    if (past.length >= 3 && !alarm && !wealth) return; // haftada 3'ten fazla proje çıkaran seri üretici, zengin değilse
     e.bigDev = label ? 'list' : 'rich';
-    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth, ...(team && { team: true }), ...(alarm && { alarm: true, worth: this.cfg.walletUsd?.[a] }) });
+    await this.onAlert({ entity: structuredClone(e), buy: null, reasons: ['bigdev'], who: label, wallet: a, devBalance: bal.toString(), wealth: label ? null : wealth, ...(team && { team: true }), ...(alarm && { alarm: true, worth: this.cfg.walletUsd?.[a] }) });
   }
 
   async process(from, to) {

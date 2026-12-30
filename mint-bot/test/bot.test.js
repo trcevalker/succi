@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
 import { render, parseCreated, isSerial, dropTests, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { wealthReader } from '../wealth.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
 import { Telegram } from '../telegram.js';
@@ -150,13 +151,13 @@ test('Siphons tipi: balina kurucu, ayrı NFT kontratı, ETH ödemeyen mint', asy
   assert.equal((await run({ ...rich, conf: { bigWallets: {} } })).alerts.length, 0); // zengin ama listede değil
   assert.equal((await run({ ...rich, conf: { walletUsd: { [DEV]: 900 } }, launches: { [DEV]: [999000, 999001, 999002] } })).alerts.length, 0);
   assert.deepEqual((await run({ ...rich, conf: { market: async () => ({ mcap: 90000 }) } })).alerts.map(x => x.reasons), [['bigdev']]);
-  const asked = [], usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 25000, wealth: async (x, b) => { asked.push(b); return v; } } });
+  const asked = [], usd = v => run({ ...rich, conf: { bigWallets: {}, devMinUsd: 25000, wealth: async (x, b) => { asked.push(b); return { usd: v, by: { Ink: 4000, Ethereum: v - 4000, Base: 20 }, missing: [] }; } } });
   assert.equal((await usd(24999)).alerts.length, 0);
   assert.equal((await usd(25000)).alerts[0].reasons[0], 'bigdev');
   assert.ok(asked.length && asked.every(b => b === 1e6)); // varlık kurulduğu andaki haliyle sorulur
   const r = (await usd(310000)).alerts;
   assert.deepEqual(r.map(x => x.reasons), [['bigdev'], ['founder']]);
-  assert.ok(render(r[0], {}, cfg).text.includes('~$310K'));
+  assert.ok(render(r[0], {}, cfg).text.includes('~$310K varlığı var (Ethereum $306K, Ink $4K)'));
   const e = await a.det.discover(NFT, 'nft', 1e6);
   assert.deepEqual([e.nft, e.token, Object.keys(a.det.state.entities).length], [NFT, TOK, 1]);
 });
@@ -322,4 +323,38 @@ test('erken avcı aracı kontratla alınca da sayılır, bedava gelen ve küçü
   assert.equal(more.length, 0); assert.deepEqual([one.reasons, one.buy.paid, one.buy.paidWith, one.buy.buyer], [['fast'], '300000000', 'USDC', a]);
   assert.equal((await go(0)).length, 0); assert.equal((await go(5)).length, 0);
   assert.equal((await go(300, { routers: [] })).length, 0);
+});
+test('varlık bütün ağlardan toplanır, cevap vermeyen ağ atlanır', async () => {
+  const w = n => n.toString(16).padStart(64, '0');
+  const net = (wei, token = 0n) => ({ balance: async () => wei, call: async (_, data) => { // aggregate cevabı: her token için aynı bakiye
+    const n = Number(BigInt('0x' + data.slice(10 + 128, 10 + 192)));
+    return '0x' + w(32) + w(n) + Array.from({ length: n }, (_, i) => w(n * 32 + i * 128)).join('') + (w(1) + w(64) + w(32) + w(token)).repeat(n);
+  } });
+  const one = 10n ** 18n, ink = net(one), assets = [['0x' + 'a'.repeat(40), [6, 1]]];
+  const make = base => wealthReader({ chain: ink, market: async () => null, ethUsd: async () => 2000, waitMs: 30,
+    others: [{ name: 'Ethereum', chain: net(10n * one, 5000n * 10n ** 6n), assets }, { name: 'Base', chain: base, assets }] });
+  assert.deepEqual(await make(net(one))(DEV), { usd: 29000, by: { Ink: 2000, Ethereum: 25000, Base: 2000 }, missing: [] });
+  for (const bad of [{ balance: async () => { throw new Error('x'); }, call: net(0n).call }, { balance: () => new Promise(() => {}), call: net(0n).call }])
+    assert.deepEqual(await make(bad)(DEV), { usd: 27000, by: { Ink: 2000, Ethereum: 25000 }, missing: ['Base'] });
+  // BNB gibi ağlarda kendi parasının fiyatı kullanılır, fiyat okunamazsa o ağ atlanır
+  const bnb = price => wealthReader({ chain: ink, market: async () => null, coinPrice: async where => (where === 'bsc' ? price : 0), ethUsd: async () => 2000, others: [{ name: 'BNB', chain: net(100n * one), assets: [], coin: ['bsc', '0xb'] }] })(DEV);
+  assert.deepEqual(await bnb(460), { usd: 48000, by: { Ink: 2000, BNB: 46000 }, missing: [] });
+  assert.deepEqual(await bnb(null), { usd: 2000, by: { Ink: 2000 }, missing: ['BNB'] });
+});
+test('zengin dev: OpenSea minti ve seri üretim kuralları uygulanmaz', async () => {
+  const run = async ({ usd, big = {}, calls = {}, launches = {} }) => {
+    const s = setup({ logs: [nft('0xdep', DEV)], txs: { '0xdep': { from: DEV } }, creator: DEV, calls: { [NFT + SEL.name]: nameHex('Zengin NFT'), ...calls },
+      conf: { bigWallets: big, walletUsd: { [DEV]: 900 }, devMinUsd: 25000, wealth: async () => ({ usd, by: { Ethereum: usd }, missing: [] }), seadrop: false } });
+    s.det.state.launches = launches; s.det.chain.creation = async () => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run();
+    return s.alerts.filter(a => a.reasons[0] === 'bigdev');
+  };
+  const sea = { [NFT + SEL.isSeaDrop]: pad(n(1)) }, busy = { [DEV]: [999000, 999001, 999002] };
+  assert.equal((await run({ usd: 30000 })).length, 1);
+  assert.equal((await run({ usd: 30000, calls: sea })).length, 1);
+  assert.equal((await run({ usd: 30000, calls: sea, launches: busy })).length, 1);
+  assert.equal((await run({ usd: 24000, calls: sea })).length, 0);
+  const listed = await run({ usd: 30000, calls: sea, big: { [DEV]: 'HKT #1' } });
+  assert.deepEqual([listed.length, listed[0].who, listed[0].wealth], [1, 'HKT #1', null]);
+  assert.equal((await run({ usd: 24000, calls: sea, big: { [DEV]: 'HKT #1' } })).length, 0); // listede ama parası yok: OpenSea kuralı geçerli
+  assert.equal((await run({ usd: 24000, launches: busy, big: { [DEV]: 'HKT #1' } })).length, 0);
 });

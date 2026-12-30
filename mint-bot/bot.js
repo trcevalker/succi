@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice } from './info.js';
+import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -46,7 +46,7 @@ const cfg = {
 };
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 const chain = new Chain({ rpcUrls: env('RPC_URLS', 'https://rpc-gel.inkonchain.com').split(',').map(s => s.trim()), explorer: cfg.explorer });
-cfg.wealth = wealthReader({ chain, market, ethUsd });
+cfg.wealth = wealthReader({ chain, market, ethUsd, coinPrice, log });
 if (Number(await chain.rpc('eth_chainId', [])) !== 57073) { console.error('RPC adresi Ink ağına ait değil'); process.exit(1); }
 
 // Geçmiş blokları tarayıp ekrana yazar, Telegram'a bir şey göndermez: node bot.js --gecmis BAŞ SON
@@ -156,7 +156,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 ⚡ Düşükten girip katlayan ${cfg.fast.length} cüzdandan biri ${cfg.fastMaxMcap / 1000}K doların altındaki yeni bir projeyi tek başına alınca bile
 🔕 Alımları başarısız çıkan ${cfg.quiet.length} cüzdanın alımını saymam, token basarlarsa haber veririm
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
-💎🛠 Listede olmasa da Ink'te ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca
+💎🛠 Listede olmasa da toplam ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca (Ink, Ethereum, Base, Robinhood, BNB, Avalanche, HyperEVM). OpenSea mintleri dahil, aşağıdaki 🚫 kurallar ona uygulanmaz
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:

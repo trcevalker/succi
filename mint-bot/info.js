@@ -169,10 +169,11 @@ export async function market(addr) {
 }
 
 // ETH/USD: WETH karşılığı işlem gören en likit havuzdan.
-export async function ethUsdPrice() {
-  const weth = '0x4200000000000000000000000000000000000006';
+export const ethUsdPrice = () => coinPrice('ink', '0x4200000000000000000000000000000000000006');
+// Bir ağın ana parasının dolar fiyatı. Havuzda karşı taraftaki token olsa da okunur.
+export async function coinPrice(net, weth) {
   try {
-    const r = await fetch(`https://api.dexscreener.com/tokens/v1/ink/${weth}`, { signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`https://api.dexscreener.com/tokens/v1/${net}/${weth}`, { signal: AbortSignal.timeout(10000) });
     const ps = (await r.json()).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
     for (const p of ps) {
       const usd = p.baseToken?.address?.toLowerCase() === weth ? Number(p.priceUsd) : p.quoteToken?.address?.toLowerCase() === weth ? Number(p.priceUsd) / Number(p.priceNative) : 0;
@@ -202,7 +203,7 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     fast: `⚡ <b>Düşükten girip katlayan cüzdan aldı</b> (${clean(hunter, 40)})`,
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
-    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · Ink'te ~$${Math.round(wealth / 1e3)}K varlığı var` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
+    bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · toplam ~$${Math.round(wealth.usd / 1e3)}K varlığı var (${Object.entries(wealth.by).filter(([, v]) => v >= 1000).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} $${Math.round(v / 1e3)}K`).join(', ')})` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
   };
