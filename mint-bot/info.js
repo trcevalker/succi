@@ -81,20 +81,21 @@ export async function createdBy(addr, fetchFn = fetch) {
 }
 
 // OpenSea takipçi sayısı: { n, name }. Okunamazsa null. Adres sayfası hep 0 gösterir; asıl profil oradaki hesap numarasıyla açılır.
+// fomo/pump hesaplarında hesap numarası yoktur, sayı ilk sayfadadır (pump'ta adres Solana adresidir).
 const fansCache = new Map();
 export async function followersOf(addr, fetchFn = fetch) {
   const hit = fansCache.get(addr);
   if (hit && Date.now() - hit.at < 36e5) return hit.v;
   const page = async p => {
     const r = await fetchFn(`https://opensea.io/${p}/created`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
-    return r.ok ? (await r.text()).replaceAll('\\"', '"').match(/"address":"0x[0-9a-fA-F]{40}","accountId":(?:null|"(\w+)").*?"username":(?:null|"([^"]*)").*?"followerCount":(\d+)/s) : null;
+    return r.ok ? (await r.text()).replaceAll('\\"', '"').match(/"address":"\w+","accountId":(?:null|"(\w+)").*?"username":(?:null|"([^"]*)").*?"followerCount":(\d+)/s) : null;
   };
   try {
     const first = await page(addr);
     if (!first) return null;
     const m = first[1] ? await page(first[1]) : first;
     if (!m || m[1] !== first[1]) return null;
-    const v = { n: Number(m[3]), name: m[2] && !m[2].startsWith('0x') ? m[2] : null };
+    const v = { n: Number(m[3]), name: m[2] && !/^0x[0-9a-f]{40}$/i.test(m[2]) ? m[2] : null };
     if (fansCache.size > 1000) fansCache.clear();
     fansCache.set(addr, { at: Date.now(), v });
     return v;

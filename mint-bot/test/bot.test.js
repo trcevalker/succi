@@ -376,4 +376,6 @@ test('OpenSea takipçisi çok olan dev: OpenSea minti olsa da bildirilir', async
   const web = async u => ({ ok: true, text: async () => (u.includes('/abc1/') ? page('ACCOUNT', 'unlu', 1250) : page('WALLET', DEV, 0)) });
   assert.deepEqual(await followersOf(DEV, web), { n: 1250, name: 'unlu' });
   assert.equal(await followersOf(NFT, async () => ({ ok: false })), null);
+  const pump = async () => ({ ok: true, text: async () => `x{\\"address\\":\\"Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6\\",\\"accountId\\":null,\\"username\\":\\"0xchair\\",\\"followerCount\\":80848}` });
+  assert.deepEqual(await followersOf(TOK, pump), { n: 80848, name: '0xchair' });
 });
