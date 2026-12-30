@@ -398,3 +398,20 @@ test('gruba gönderirken bağlantı koparsa tekrar denenir, reddedilen mesaj tek
   assert.deepEqual(await go(['kop', 'kop', 'kop', 200]), ['hata', 3]);
   assert.deepEqual(await go([403, 200]), ['hata', 1]);
 });
+test('Inkio tipi: dev projeyi çıkardığı işlemde havuzdan alırsa kurucu alımı sayılır, bedava ilk arz sayılmaz', async () => {
+  const V4 = '0x360e68faccca8ca495c1b759fd9eee466db9fb32', two = v => BigInt.asUintN(256, v).toString(16).padStart(64, '0');
+  const swap = (wei, amount) => ({ ...erc('0xdep', V4, DEV), address: V4, topics: ['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', pad(n(1)), pad(DEV)], data: '0x' + two(-wei) + two(amount) });
+  const paid = 3n * 10n ** 16n, run = async ({ from = V4, swaps = true, value = 32n * 10n ** 15n, pair = true } = {}) => {
+    const got = erc('0xdep', from, DEV), amount = BigInt(got.data);
+    const s = setup({ logs: [erc('0xdep', Z, POOL), got], txs: { '0xdep': { from: DEV, value: '0x' + value.toString(16) } }, creator: DEV, receipts: { '0xdep': [erc('0xdep', Z, POOL), got, ...(swaps ? [swap(paid, amount)] : [])] },
+      calls: pair ? { [TOK + SEL.mirrorERC721]: pad(NFT), [NFT + SEL.baseERC20]: pad(TOK) } : {}, conf: { watchTokens: false, bigWallets: {} } });
+    s.det.chain.creation = async () => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run(); return s.alerts;
+  };
+  const [a, ...more] = await run();
+  assert.equal(more.length, 0); assert.deepEqual([a.reasons, a.buy.paid, a.buy.paidWith], [['founder'], paid.toString(), 'ETH']);
+  assert.ok(render(a, {}, cfg).text.includes('projeyi çıkarırken'));
+  assert.equal((await run({ from: Z })).length, 0); // bedava basılan arz
+  assert.equal((await run({ swaps: false })).length, 0);
+  assert.equal((await run({ value: 0n })).length, 0);
+  assert.equal((await run({ pair: false })).length, 0); // düz token
+});

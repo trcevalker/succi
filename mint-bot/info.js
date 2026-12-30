@@ -221,7 +221,7 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
   const kind = e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token';
   const why = {
-    founder: '👑 <b>Kurucu cüzdan alım yaptı</b>',
+    founder: `👑 <b>Kurucu cüzdan alım yaptı</b>${b?.launch ? ' (projeyi çıkarırken)' : ''}`,
     buyers: `🔥 <b>Ücretli alımlar başladı:</b> ${e.buyers.length} farklı alıcı`, tracked: `⭐ <b>Takip ettiğin ${clean(who, 40)} alım yaptı</b>`,
     big: big?.length === 1 ? '🐳 <b>Top 5 büyük cüzdan aldı</b>' : `🐳 <b>${big?.length} büyük cüzdan aldı</b>`,
     fast: `⚡ <b>Düşükten girip katlayan cüzdan aldı</b> (${clean(hunter, 40)})`,

@@ -4,6 +4,7 @@ import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40), DEAD = '0x' + '0'.repeat(36) + 'dead';
 
+const V4_MANAGER = '0x360e68faccca8ca495c1b759fd9eee466db9fb32', V4_SWAP = '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f';
 export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {} });
 
 // Bir projenin en büyük 5 sahibinden biri ("HKT #1" … "HKT #5"): tek başına alması yeter.
@@ -441,14 +442,28 @@ export class Detector {
     return moves.some(l => l?.kind === 'token' && l.from === a && l.address !== token && l.amount > 0n);
   }
 
+  // Projeyi çıkaran işlemde dev'e giden token çoğu zaman bedava ilk arzdır. Aynı işlemde havuzdan ETH ile de aldıysa ödediği wei, almadıysa null.
+  async launchBuy(e, g, tx) {
+    const dev = tx.from.toLowerCase(), got = g.logs.filter(l => l.kind === 'token' && l.address === e.token && l.to === dev && l.from !== ZERO_ADDR).reduce((s, l) => s + l.amount, 0n);
+    if (!e.nft || !got) return null; // düz tokenda çıkarma bildirimi yeterli
+    for (const l of (await this.chain.receipt(g.tx))?.logs ?? []) {
+      if (l.address.toLowerCase() !== V4_MANAGER || l.topics[0] !== V4_SWAP) continue;
+      const [eth, amount] = [0, 1].map(i => BigInt.asIntN(128, BigInt('0x' + l.data.slice(2 + i * 64, 66 + i * 64)))); // ETH her zaman ilk sıradadır
+      if (eth < 0n && -eth <= BigInt(tx.value) && amount * 100n >= got * 95n && amount * 100n <= got * 115n) return -eth;
+    }
+    return null;
+  }
+
   async evaluate(e, g) {
     const tx = await this.chain.tx(g.tx);
-    if (!tx?.to || tx.hash === e.creationTx) return null;
+    if (!tx?.to) return null;
+    const launch = tx.hash === e.creationTx ? await this.launchBuy(e, g, tx) : null;
+    if (tx.hash === e.creationTx && launch === null) return null;
     const buyer = tx.from.toLowerCase();
     if (g.logs.some(l => l.from === buyer)) return null; // satış, transfer veya likidite ekleme
     const got = g.logs.filter(l => l.to === buyer || (l.kind === 'nft' && l.from === ZERO_ADDR));
     if (!got.length) return null;
-    let wei = BigInt(tx.value), paidWith = 'ETH', alt = null;
+    let wei = launch ?? BigInt(tx.value), paidWith = 'ETH', alt = null;
     if (wei === 0n) {
       const rc = await this.chain.receipt(g.tx);
       for (const l of rc?.logs ?? []) {
@@ -467,7 +482,7 @@ export class Detector {
       tokenAmount: got.filter(l => l.kind === 'token').reduce((s, l) => s + l.amount, 0n).toString().replace(/^0$/, ''),
       tx: g.tx, block: g.block, buyer, to: tx.to.toLowerCase(), selector: (tx.input ?? '0x').slice(0, 10),
       ...(alt && { paidDec: alt.dec, paidUsd: alt.usd, via: alt.via }),
-      paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
+      ...(launch !== null && { launch: true }), paid: wei.toString(), paidWith, nftCount: Number(nfts.reduce((s, l) => s + l.amount, 0n)),
       nftId: nfts[0]?.id ?? null, erc1155: !!nfts[0]?.erc1155,
     };
   }
