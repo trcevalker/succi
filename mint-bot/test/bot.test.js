@@ -7,6 +7,7 @@ import { wealthReader } from '../wealth.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
 import { Telegram } from '../telegram.js';
+import { createdAddress } from '../create.js';
 
 const A = c => '0x' + c.repeat(40), pad = a => '0x' + a.slice(2).padStart(64, '0'), n = x => '0x' + BigInt(x).toString(16);
 const Z = '0x' + '0'.repeat(40), NFT = A('a'), TOK = A('b'), POOL = A('c'), DEV = A('d');
@@ -414,4 +415,30 @@ test('Inkio tipi: dev projeyi çıkardığı işlemde havuzdan alırsa kurucu al
   assert.equal((await run({ swaps: false })).length, 0);
   assert.equal((await run({ value: 0n })).length, 0);
   assert.equal((await run({ pair: false })).length, 0); // düz token
+});
+test('INKTERNS tipi: NFT ayrı kontratsa token çıkınca hemen eşleşir, dev alımı mint beklenmeden bildirilir', async () => {
+  const V4 = '0x360e68faccca8ca495c1b759fd9eee466db9fb32', two = v => BigInt.asUintN(256, v).toString(16).padStart(64, '0');
+  assert.equal(createdAddress('0x58022a724a0672832e3837cb74dec885dfad6e3b', 0), '0x646c6488da55233f0aab9e9061861ab6fffacd6d');
+  const own = createdAddress(DEV, 0), str = t => '0x' + two(32n) + two(BigInt(t.length)) + Buffer.from(t).toString('hex').padEnd(64, '0');
+  const got = erc('0xdep', V4, DEV), swap = { ...got, address: V4, topics: ['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', pad(n(1)), pad(DEV)], data: '0x' + two(-(10n ** 16n)) + two(BigInt(got.data)) };
+  const run = async (nftName, is721 = 1) => {
+    const s = setup({ logs: [erc('0xdep', Z, POOL), got], txs: { '0xdep': { from: DEV, value: '0x' + (2n * 10n ** 16n).toString(16), nonce: '0x1' } }, creator: DEV, receipts: { '0xdep': [got, swap] },
+      calls: { [TOK + SEL.name]: str('INKTERNS'), [own + SEL.name]: str(nftName), [own + '0x01ffc9a7' + '80ac58cd'.padEnd(64, '0')]: pad(n(is721)) }, conf: { watchTokens: false, bigWallets: {} } });
+    s.det.chain.creation = async () => ({ block: 1e6, tx: '0xdep', from: DEV }); await s.run(); return s.alerts;
+  };
+  const a = await run('Inkterns');
+  assert.equal(a.length, 1); assert.deepEqual(a[0].reasons, ['founder']); assert.equal(a[0].entity.nft, own); assert.equal(a[0].entity.token, TOK);
+  assert.equal((await run('Baska')).length, 0); // adı farklı
+  assert.equal((await run('INKTERNS', 0)).length, 0); // NFT değil
+});
+test('NFT tokendan sonra ortaya çıkarsa dev\'in önceki alımı o an bildirilir', async () => {
+  const buy = { ...erc('0xb', POOL, DEV), blockNumber: n(1e6) }, mint = { ...nft('0xm', A('7')), blockNumber: n(1e6 + 60) };
+  const run = async who => {
+    const logs = [erc('0xdep', Z, POOL), { ...buy, topics: [TRANSFER, pad(POOL), pad(who)] }, mint];
+    const s = setup({ logs, txs: { '0xdep': { from: DEV }, '0xb': { from: who }, '0xm': { from: A('7'), value: '0x0' } }, creator: DEV, calls: { [TOK + SEL.name]: nameHex('Ayri'), [NFT + SEL.name]: nameHex('Ayri') }, conf: { watchTokens: false, bigWallets: {} } });
+    const all = s.det.chain.logs; s.det.chain.logs = async (f, t, q) => (await all(1e6, t, q)).filter(l => Number(l.blockNumber) >= f && Number(l.blockNumber) <= t);
+    await s.det.process(1e6, 1e6); assert.equal(s.alerts.length, 0); await s.det.process(1e6 + 60, 1e6 + 60); return s.alerts;
+  };
+  const a = await run(DEV); assert.equal(a.length, 1); assert.deepEqual([a[0].reasons, a[0].buy.tx, a[0].entity.nft], [['founder'], '0xb', NFT]);
+  assert.equal((await run(A('8'))).length, 0);
 });

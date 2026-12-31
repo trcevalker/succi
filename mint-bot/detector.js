@@ -1,5 +1,6 @@
 // Blokları tarar; yeni projelerdeki ilk ücretli alımları bulur.
 import { TRANSFER, SINGLE, BATCH, ZERO, SEL, topicAddr, decodeAddr, decodeString, hex, RpcError } from './chain.js';
+import { createdAddress } from './create.js';
 
 const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40), DEAD = '0x' + '0'.repeat(36) + 'dead';
@@ -124,6 +125,7 @@ export class Detector {
       twin[kind] = addr; s.index[addr] = twin.id;
       this.log(`eşleşti: ${twin.name} token + NFT`);
       if (kind === 'nft' && !await this.checkSequel(twin, d) && twin.bigDev) await this.checkBigDev(twin, d, true); // tokenı önce, NFT'si sonra çıkmış
+      if (kind === 'nft') await this.missedBuy(twin, block);
       if (twin.seadrop) await this.announce(twin, d); // NFT'si SeaDrop diye susulmuştu, tokenı çıkınca proje oldu
       return twin;
     }
@@ -139,9 +141,41 @@ export class Detector {
       const back = decodeAddr(await this.chain.call(d.partner, kind === 'nft' ? SEL.mirrorERC721 : SEL.baseERC20));
       if (back === addr) { e[other] = d.partner; s.index[d.partner] = addr; }
     }
+    if (!force && kind === 'token' && !e.nft) {
+      const nft = await this.siblingNft(d).catch(x => { if (!(x instanceof RpcError)) throw x; return null; });
+      if (nft && !s.index[nft]) { e.nft = nft; s.index[nft] = addr; this.log(`eşleşti: ${e.name} token + NFT (mint başlamadan)`); }
+    }
     if (!force) await (await this.muted(e) ? this.checkBigDev(e, d, true) : this.announce(e, d));
     this.log(`yeni proje: ${e.name || addr} (${kind})${e.done ? ' - zaten kalabalık' : ''}`);
     return e;
+  }
+
+  // Token çıkınca: aynı cüzdanın daha önce kurduğu aynı isimli NFT var mı? NFT'nin ilk minti beklenmez (INKTERNS gibi).
+  async siblingNft(d) {
+    const tx = d.name && d.creationTx && await this.chain.tx(d.creationTx), last = Number(tx?.nonce ?? 0);
+    const mine = Array.from({ length: Math.min(last, 30) }, (_, i) => createdAddress(d.deployer, last - 1 - i));
+    const names = await Promise.all(mine.map(a => this.chain.call(a, SEL.name)));
+    for (const [i, a] of mine.entries()) {
+      if (!sameName(decodeString(names[i]), d.name)) continue;
+      const yes = await Promise.all(['80ac58cd', 'd9b67a26'].map(x => this.chain.call(a, '0x01ffc9a7' + x.padEnd(64, '0')))); // ERC-721 / ERC-1155
+      if (yes.some(r => r?.length === 66 && BigInt(r) === 1n)) return a;
+    }
+    return null;
+  }
+
+  // NFT'si sonradan ortaya çıkan tokenda dev'in o ana kadarki ilk alımı (en fazla son 1 saat).
+  async missedBuy(e, block) {
+    if (!e.token || !e.deployer || e.done || e.fired.includes('founder')) return;
+    const groups = new Map();
+    for (let f = Math.max(e.firstBlock, block - BLOCKS_PER_HOUR); f < block; f += 1000)
+      for (const l of await this.chain.logs(f, Math.min(block - 1, f + 999), { address: [e.token], topics: [TRANSFER, null, '0x' + e.deployer.slice(2).padStart(64, '0')] })) {
+        const p = parseLog(l);
+        if (p) groups.set(p.tx, { tx: p.tx, block: p.block, logs: [...(groups.get(p.tx)?.logs ?? []), p] });
+      }
+    for (const g of [...groups.values()].slice(0, 5)) {
+      const buy = await this.evaluate(e, g);
+      if (buy?.buyer === e.deployer) return this.record(e, buy);
+    }
   }
 
   // Yalnız kontratı gerçekten kuran cüzdana bakılır; owner() herkesin adresini gösterebilir.
