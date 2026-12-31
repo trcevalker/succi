@@ -39,6 +39,8 @@ const cfg = {
   fast: JSON.parse(readFileSync(new URL('fast.json', import.meta.url), 'utf8')), fastMaxMcap: num('FAST_MAX_MCAP', 25000), // düşük değerde tek alımı bile bildirilenler
   relay: ['0x7396f3ff78596082a1fca3fd3d0e7e946c776c1d'], // aracıyla alan ama tek alımı bildirilmeyenler (sized)
   routers: ['0x836b336fca26913176efc45a5a6e5e72cd7bd13b'], // alımı cüzdan adına ödeyen aracı kontrat
+  quoteTokens: ['0xcf010ba185fd6ee6027b141e2c32614d673f8258'], // HKT: havuzlarda karşı para olarak da kullanılıyor
+  guests: JSON.parse(readFileSync(new URL('sercan.json', import.meta.url), 'utf8')), // SERCAN listesi: her token alımı bildirilir
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
   explorer: 'https://explorer.inkonchain.com',
@@ -110,7 +112,7 @@ async function compose(a) {
     .catch(x => { log('risk kartı çizilemedi:', x.message); return null; });
   if (!photo) return [msg];
   // NFT'li projede NFT resmi olduğu gibi kalır, kart arkasından gelir. Düz tokenda kart bildirimin kendi görselidir.
-  return a.alarm || (e.nft && info.photo) ? [msg, { text: `🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
+  return a.alarm || (e.nft && info.photo) ? [msg, { text: `${a.guest ? `<b>SERCAN</b>\n<b>${a.guest}. WALLET</b>\n\n` : ''}🛡 <b>${esc(e.name)}</b> risk kartı`, photo }] : [{ ...msg, photo }];
 }
 
 async function deliver(chat, a, thread, msgs, sure = false) {
@@ -159,6 +161,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 ⏳🛠 Token beklenen ekipler çıkarınca 🔴 KIRMIZI ALARM: ${[...new Set(Object.values(cfg.teams).map(n => n.split(' ')[0]))].join(', ')}
 💎🛠 Listede olmasa da toplam ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca (Ink, Ethereum, Base, Robinhood, BNB, Avalanche, HyperEVM). OpenSea mintleri dahil, aşağıdaki 🚫 kurallar ona uygulanmaz
 🌟🛠 OpenSea'de ${cfg.devMinFollowers} ve üstü takipçisi olan biri proje çıkarınca, OpenSea minti olsa bile
+🛒 SERCAN: arkadaşının ${Object.keys(cfg.guests).length} cüzdanından biri herhangi bir token alınca (değer sınırı yok, aynı token 24 saatte bir kez)
 ⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:

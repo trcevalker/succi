@@ -6,7 +6,9 @@ const BLOCKS_PER_HOUR = 3600; // Ink: 1 saniyelik bloklar
 const ZERO_ADDR = '0x' + '0'.repeat(40), DEAD = '0x' + '0'.repeat(36) + 'dead';
 
 const V4_MANAGER = '0x360e68faccca8ca495c1b759fd9eee466db9fb32', V4_SWAP = '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f';
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {} });
+// Havuz takası: Uniswap V4, V3, V2.
+const SWAPS = [V4_SWAP, '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822'];
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {}, guests: {}, guestBlock: 0 });
 
 // Bir projenin en büyük 5 sahibinden biri ("HKT #1" … "HKT #5"): tek başına alması yeter.
 export const isTop5 = label => /#[1-5](?!\d)/.test(label ?? '');
@@ -278,6 +280,7 @@ export class Detector {
     }
     await this.scanWallets(from, to);
     this.state.lastBlock = to;
+    await this.scanGuests(from, to);
   }
 
   // Takip edilen kişi (state.watch) tek başına, büyük cüzdanlar (cfg.bigWallets) birkaçı birlikte alınca bildirilir.
@@ -348,11 +351,53 @@ export class Detector {
     for (const [a, id] of Object.entries(s.alias)) if (!s.hits[id]) delete s.alias[a];
   }
 
+  // SERCAN listesi (cfg.guests: adres => sıra no): token alımı, değeri ve yaşı ne olursa olsun, tek cüzdanla bile bildirilir.
+  // Diğer kurallardan bağımsızdır: hafızası ve blok sayacı ayrı, hatası taramayı durdurmaz. Aynı cüzdan + token 24 saatte bir kez bildirilir.
+  async scanGuests(from, to) {
+    const s = this.state, list = this.cfg.guests ?? {}, wallets = Object.keys(list);
+    if (!wallets.length) return;
+    from = Math.max(s.guestBlock ? s.guestBlock + 1 : from, to - BLOCKS_PER_HOUR);
+    try {
+      const logs = await this.chain.logs(from, to, { topics: [TRANSFER, null, wallets.map(a => '0x' + a.slice(2).padStart(64, '0'))] });
+      const groups = new Map();
+      for (const p of logs.map(parseLog)) if (p?.kind === 'token' && p.amount > 0n && !this.cfg.payTokens[p.address]) groups.set(`${p.to}:${p.address}:${p.tx}`, p);
+      for (const g of [...groups.values()].sort((a, b) => a.block - b.block)) {
+        const key = `${g.to}:${g.address}`;
+        if (g.block < s.guests[key] + 24 * BLOCKS_PER_HOUR) continue;
+        const buy = await this.guestBuy(g);
+        if (!buy || await this.isReceipt(g.address, 'token')) continue;
+        const entity = await new Detector({ chain: this.chain, cfg: this.cfg, state: newState() }).discover(g.address, 'token', g.block, { force: true });
+        const market = await this.marketOf(entity, buy);
+        if (!buy.paid) { // aracıyla alım: ödenen tutar yerine gelen tokenın değeri
+          const dec = await this.chain.call(g.address, SEL.decimals);
+          if (market.price > 0 && dec?.length === 66) buy.worth = Number(buy.tokenAmount) / 10 ** Number(BigInt(dec)) * market.price;
+          if (buy.worth < 5) continue; // yem olarak gönderilen kırıntı
+        }
+        s.guests[key] = g.block;
+        await this.onAlert({ entity, buy, market, reasons: ['guest'], wallet: g.to, guest: list[g.to] });
+      }
+      s.guestBlock = to;
+    } catch (e) { this.log('SERCAN taraması tekrar denenecek:', e.message); }
+    for (const [k, b] of Object.entries(s.guests)) if (b < to - 24 * BLOCKS_PER_HOUR) delete s.guests[k];
+  }
+
+  // Parayı cüzdan ödediyse bilinen alım. Aracı ödediyse (akıllı cüzdan, uygulama) aynı işlemde havuz takası aranır; toplu dağıtım alım değildir.
+  async guestBuy(g) {
+    const own = await this.walletBuy(g);
+    if (own) return own;
+    const logs = (await this.chain.receipt(g.tx))?.logs ?? [], all = logs.map(parseLog).filter(Boolean), moves = all.filter(l => l.address === g.address);
+    // Tokenını satıp karşılığında HKT gibi bir ara para alan, alım yapmış sayılmaz.
+    if (this.cfg.quoteTokens?.includes(g.address) && all.some(l => l.kind === 'token' && l.from === g.to && !this.cfg.payTokens[l.address])) return null;
+    if (moves.length > 40 || moves.some(l => l.from === g.to) || !logs.some(l => SWAPS.includes(l.topics[0]))) return null;
+    return { tokenAmount: moves.filter(l => l.to === g.to).reduce((x, l) => x + l.amount, 0n).toString(), tx: g.tx, block: g.block, buyer: g.to, nftCount: 0, nftId: null, erc1155: false };
+  }
+
   // Piyasa değeri: önce DexScreener, yoksa alımın kendi fiyatından hesap.
   async marketOf(e, buy) {
     const m = (e.token && await this.cfg.market?.(e.token)) || {};
     if (m.mcap || !e.token || !buy.tokenAmount) return m;
     const supply = await this.chain.call(e.token, SEL.totalSupply).catch(() => null);
+    if (!buy.paid) return m;
     const usd = buy.paidUsd ? buy.paidUsd : buy.paidWith === 'ETH' || buy.paidWith === 'WETH' ? Number(buy.paid) / 1e18 * (await this.cfg.ethUsd?.() ?? 0) : Number(buy.paid) / 1e6;
     if (supply && supply.length === 66 && usd) m.mcap = usd * Number(BigInt(supply)) / Number(buy.tokenAmount);
     return m;

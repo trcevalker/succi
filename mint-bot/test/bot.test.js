@@ -442,3 +442,32 @@ test('NFT tokendan sonra ortaya çıkarsa dev\'in önceki alımı o an bildirili
   const a = await run(DEV); assert.equal(a.length, 1); assert.deepEqual([a[0].reasons, a[0].buy.tx, a[0].entity.nft], [['founder'], '0xb', NFT]);
   assert.equal((await run(A('8'))).length, 0);
 });
+test('SERCAN: tek cüzdanın alımı sınırsız bildirilir, 24 saatte bir kez, eski kurallara karışmaz', async () => {
+  const w = A('7'), V4SWAP = { ...erc('0x1', POOL, w), address: A('3'), topics: ['0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', pad(n(1)), pad(w)] };
+  const go = async ({ from = w, value = 10n ** 16n, swap = false, price = 100, guests = { [w]: 8 }, extra = [], conf = {} } = {}) => {
+    const got = erc('0x1', POOL, w);
+    const s = setup({ logs: [got, ...extra], old: [TOK], txs: { '0x1': { from, value: '0x' + value.toString(16) } }, receipts: { '0x1': [got, ...extra.filter(l => l.transactionHash === '0x1'), ...(swap ? [V4SWAP] : [])] },
+      calls: { [TOK + SEL.decimals]: pad(n(18)) }, conf: { watchTokens: false, bigWallets: {}, guests, market: async () => ({ mcap: 9e6, price }), ...conf } });
+    await s.run(); return s;
+  };
+  const s = await go(), [a] = s.alerts; // eski token, 9M dolar değer, tek cüzdan
+  assert.equal(s.alerts.length, 1); assert.deepEqual([a.reasons, a.guest, a.buy.paidWith], [['guest'], 8, 'ETH']);
+  assert.ok(render(a, {}, cfg).text.startsWith('<b>SERCAN</b>\n<b>8. WALLET</b>\n'));
+  s.det.state.guestBlock = 0; await s.run(); assert.equal(s.alerts.length, 1);
+  const r = await go({ from: A('9'), value: 0n, swap: true }); // aracı ödedi
+  assert.equal(r.alerts.length, 1); assert.equal(r.alerts[0].buy.worth, 100); assert.ok(render(r.alerts[0], {}, cfg).text.includes('~$100'));
+  assert.equal((await go({ from: A('9'), value: 0n })).alerts.length, 0); // hediye
+  assert.equal((await go({ from: A('9'), value: 0n, swap: true, price: 1 })).alerts.length, 0); // kırıntı
+  assert.equal((await go({ extra: [erc('0x1', w, POOL)] })).alerts.length, 0); // satış
+  const sold = [erc('0x1', w, POOL, A('e'))]; // başka token verip karşılığında aldı
+  assert.equal((await go({ from: A('9'), value: 0n, swap: true, extra: sold, conf: { payTokens: {} } })).alerts.length, 1);
+  assert.equal((await go({ from: A('9'), value: 0n, swap: true, extra: sold, conf: { payTokens: {}, quoteTokens: [TOK] } })).alerts.length, 0);
+  assert.equal((await go({ guests: {} })).alerts.length, 0);
+  const both = await go({ conf: { bigWallets: { [w]: 'WIRED #5' } } }); assert.equal(both.alerts.length, 1); assert.deepEqual(Object.keys(both.det.state.hits), []);
+});
+test('SERCAN taraması hata verirse eski bildirimler sürer, kaçan bloklar tekrar okunur', async () => {
+  const w = A('7'), s = setup({ ...mints(4), conf: { guests: { [w]: 1 } } }), all = s.det.chain.logs; let asked = [];
+  s.det.chain.logs = async (f, t, q) => { if (q.topics[2]?.includes(pad(w)) && !q.address) { asked.push(f); if (asked.length === 1) throw new Error('rpc'); return []; } return all(f, t, q); };
+  s.det.state.guestBlock = 1e6 - 5; await s.run(); assert.equal(s.alerts.length, 1); assert.equal(s.det.state.guestBlock, 1e6 - 5);
+  await s.det.process(1e6 + 1, 1e6 + 1); assert.deepEqual(asked, [1e6 - 4, 1e6 - 4]); assert.equal(s.det.state.guestBlock, 1e6 + 1);
+});

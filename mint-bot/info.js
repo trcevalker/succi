@@ -130,7 +130,7 @@ export async function dropTests(created, max, owners = ownerCount) {
 }
 
 // Seri koleksiyon basan dev'in projesi gönderilmez. Takip edilen ya da listedeki kişinin kendi projesi istisna.
-export const isSerial = (a, info, max) => !!max && !!a.entity.nft && info.created?.n > max && !a.reasons.some(r => ['manual', 'tracked', 'dev', 'bigdev'].includes(r));
+export const isSerial = (a, info, max) => !!max && !!a.entity.nft && info.created?.n > max && !a.reasons.some(r => ['manual', 'tracked', 'dev', 'bigdev', 'guest'].includes(r));
 
 export async function enrich(chain, e, cfg) {
   const out = { site: null, x: null, photo: null, opensea: null, fn: null, slug: false }, main = e.nft ?? e.token;
@@ -215,7 +215,7 @@ export const alarmTitle = (kind, team) => team ? ALARM[kind].replace('BALİNA', 
 const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
   const fansText = fans && `${fans.n.toLocaleString('tr-TR')} takipçi${fans.name ? ` (${clean(fans.name, 40)})` : ''}`;
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
@@ -228,13 +228,15 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, big, d
     gift: `🎁 <b>Token alan ${gifted} kişiye NFT'leri gelmeye başladı</b>`,
     bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · toplam ~$${Math.round(wealth.usd / 1e3)}K varlığı var (${Object.entries(wealth.by).filter(([, v]) => v >= 1000).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} $${Math.round(v / 1e3)}K`).join(', ')})${fans ? ` · OpenSea'de ${fansText}` : ''}` : fans ? `🌟🛠 <b>OpenSea'de tanınan biri yeni proje çıkardı</b> · ${fansText}` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
-    dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti',
+    dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti', guest: '🛒 <b>Token aldı</b>',
   };
   const ex = cfg.explorer, L = [];
+  if (guest) L.push('<b>SERCAN</b>', `<b>${guest}. WALLET</b>`, '');
   if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${alarmTitle(kind, crew)}!</b> 🔴`, `${crew ? '⏳' : '🐋'} <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));
-  if (b) {
+  if (b && !b.paid) L.push(...(b.worth ? [`💰 Alım: ~$${Math.round(b.worth).toLocaleString('tr-TR')}`] : []), `👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
+  else if (b) {
     const amount = b.paidUsd ? (Number(b.paid) / 10 ** b.paidDec).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : b.paidWith === 'ETH' || b.paidWith === 'WETH' ? eth(b.paid) : String(Number(b.paid) / 1e6);
     const free = b.nftCount > 1 && b.paidWith === 'ETH' ? ` (tanesi ~${eth(BigInt(b.paid) / BigInt(b.nftCount))})` : '';
     L.push(`💰 Son alım: ${amount} ${esc(b.paidWith)}${b.paidUsd ? ` (~$${Math.round(b.paidUsd).toLocaleString('tr-TR')})` : ''}${b.nftCount ? ` → ${b.nftCount} NFT` : ''}${free}`);
