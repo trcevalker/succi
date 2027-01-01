@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, isMutedSite, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
+import { enrich, render, isSerial, isMutedSite, topHolder, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -110,7 +110,7 @@ async function compose(a) {
     .catch(x => { log('alarm görseli çizilemedi:', x.message); return info.photo; });
   if (!trust) return [msg];
   const mcap = (info.market ?? a.market)?.mcap;
-  const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, sub: `${e.nft ? 'Token + NFT' : 'Token'}${a.buy?.via && a.buy.nftCount ? ` · ${a.buy.paidWith} ${a.buy.via.burn ? 'yakımıyla' : 'ile'} mint` : ''}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
+  const photo = await riskCard({ name: e.name, symbol: e.symbol, photo: info.photo, trust, top: topHolder(a.big), sub: `${e.nft ? 'Token + NFT' : 'Token'}${a.buy?.via && a.buy.nftCount ? ` · ${a.buy.paidWith} ${a.buy.via.burn ? 'yakımıyla' : 'ile'} mint` : ''}${mcap >= 1000 ? ` · ${usd(mcap)} değer` : ''}` })
     .catch(x => { log('risk kartı çizilemedi:', x.message); return null; });
   if (!photo) return [msg];
   // NFT'li projede NFT resmi olduğu gibi kalır, kart arkasından gelir. Düz tokenda kart bildirimin kendi görselidir.

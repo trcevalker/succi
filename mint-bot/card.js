@@ -11,7 +11,15 @@ const mark = { // yazı tipine bağlı kalmayan simgeler
   red: '<path d="M-11 -11 L11 11 M11 -11 L-11 11"/>', gray: '<path d="M-11 0 H11"/>',
 };
 
-export function cardSvg({ name, symbol, sub, photo, trust: t }) {
+// İlk 5 holder aldıysa kartın üstüne şerit: 1 numara dolu kırmızı, 2-3 kırmızı yazı, 4-5 turuncu yazı.
+const strip = top => {
+  const w = cut(top.best, 20), color = top.rank <= 3 ? '#ff1f3d' : C.orange;
+  return top.rank === 1 ? `<rect width="1080" height="200" fill="#f0001f"/><text x="540" y="108" font-size="${w.length > 13 ? 76 : 96}" font-weight="800" fill="#fff" text-anchor="middle">${x(w)} ALDI</text><text x="540" y="168" font-size="42" font-weight="800" fill="#ffd02e" text-anchor="middle">1 NUMARALI HOLDER</text>`
+    : `<rect x="40" y="30" width="1000" height="120" rx="26" fill="#1b2030" stroke="${color}" stroke-width="6"/><text x="540" y="112" font-size="${w.length > 13 ? 52 : 64}" font-weight="800" fill="${color}" text-anchor="middle">${x(w)} aldı</text>`;
+};
+
+export function cardSvg({ name, symbol, sub, photo, trust: t, top }) {
+  const H = top ? top.rank === 1 ? 200 : 130 : 0;
   const pic = photo && /^image\/(png|jpe?g|webp|gif)$/.test(photo.type) ? `data:${photo.type};base64,${Buffer.from(photo.body).toString('base64')}` : null;
   const title = cut(name, 20) || cut(symbol, 12) || 'İsimsiz token', g = t.total;
   const zones = [[0, 30, 'red'], [30, 50, 'orange'], [50, 80, 'yellow'], [80, 100, 'green']];
@@ -21,8 +29,8 @@ export function cardSvg({ name, symbol, sub, photo, trust: t }) {
 <g transform="translate(58 56)" stroke="#10131d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">${mark[r.color]}</g>
 <text x="108" y="46" font-size="25" fill="#a4abbd">${x(r.title)}</text><text x="108" y="83" font-size="${r.text.length > 24 ? 25 : 30}" font-weight="800" fill="#fff">${x(r.text)}</text></g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1330" viewBox="0 0 1080 1330" font-family="Inter" font-weight="600">
-<defs><clipPath id="p"><rect x="40" y="40" width="150" height="150" rx="34"/></clipPath></defs><rect width="1080" height="1330" fill="#10131d"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="${1330 + H}" viewBox="0 0 1080 ${1330 + H}" font-family="Inter" font-weight="600">
+<defs><clipPath id="p"><rect x="40" y="40" width="150" height="150" rx="34"/></clipPath></defs><rect width="1080" height="${1330 + H}" fill="#10131d"/>${top ? strip(top) : ''}<g transform="translate(0 ${H})">
 <rect x="40" y="40" width="150" height="150" rx="34" fill="#2a3147"/>${pic ? `<image clip-path="url(#p)" x="40" y="40" width="150" height="150" preserveAspectRatio="xMidYMid slice" xlink:href="${pic}"/>` : `<text x="115" y="140" font-size="76" font-weight="800" fill="#fff" text-anchor="middle">${x([...title][0].toUpperCase())}</text>`}
 <text x="220" y="108" font-size="${title.length > 14 ? 50 : 62}" font-weight="800" fill="#fff">${x(title)}</text><text x="220" y="164" font-size="32" fill="#a4abbd">${x(sub)}</text>
 ${zones.map(([a, b, c]) => arc(a * 1.8 + (a ? .8 : 0), b * 1.8 - (b < 100 ? .8 : 0), 290, g == null ? '#2a3147' : C[c])).join('')}
@@ -31,7 +39,7 @@ ${g == null ? '' : `<path d="M ${at(g * 1.8, 256)} L ${at(g * 1.8 - 5, 214)} L $
 <text x="540" y="572" font-size="30" fill="#a4abbd" text-anchor="middle">${g == null ? 'puan için erken' : 'güven puanı / 100'}</text>
 <text x="540" y="655" font-size="48" font-weight="800" fill="${C[t.level]}" text-anchor="middle">${x(t.verdict)}</text>${tiles}
 <text x="540" y="1256" font-size="32" font-weight="800" fill="#fff" text-anchor="middle">${t.limit ? x(`Tek alımda ~${t.limit} üstü fiyatı %5+ oynatır`) : 'Alım sınırı için likidite verisi yok'}</text>
-<text x="540" y="1299" font-size="25" fill="#7d8496" text-anchor="middle">Otomatik kontrol. Kazanç garantisi değildir.</text></svg>`;
+<text x="540" y="1299" font-size="25" fill="#7d8496" text-anchor="middle">Otomatik kontrol. Kazanç garantisi değildir.</text></g>${top?.rank === 1 ? `<rect x="9" y="9" width="1062" height="${1312 + H}" fill="none" stroke="#f0001f" stroke-width="18"/>` : ''}</svg>`;
 }
 
 // Listedeki büyük cüzdan proje çıkarınca gönderilen kırmızı alarm görseli.

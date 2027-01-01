@@ -219,6 +219,14 @@ const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
 export const alarmTitle = (kind, team) => team ? ALARM[kind].replace('BALİNA', 'EKİP') : ALARM[kind];
 const ALARM = { Token: 'BALİNA TOKEN BASTI', NFT: 'BALİNA NFT BASTI', 'Token + NFT': 'BALİNA TOKEN + NFT BASTI' };
+// "QUOTRON #8, WIRED #1" etiketinde en iyi sıra 1'dir ve öne yazılır. Sırası olmayan etiket (Erken avcı…) en sonda kalır.
+const rankOf = p => Number(/#(\d+)/.exec(p)?.[1] ?? 99);
+export function holder(label) {
+  const parts = String(label ?? '').split(', ').sort((a, b) => rankOf(a) - rankOf(b)), rank = rankOf(parts[0]);
+  return { rank, best: parts[0], text: parts.join(', '), dot: rank <= 3 ? '🔴' : rank <= 5 ? '🟠' : rank <= 10 ? '🟡' : '⚪' };
+}
+// Alanların en önemlisi: ilk 5 holder değilse null.
+export const topHolder = big => { const h = (big ?? []).map(([, l]) => holder(l)).sort((a, b) => a.rank - b.rank)[0]; return h?.rank <= 5 ? h : null; };
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
 export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
@@ -238,6 +246,8 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest,
   };
   const ex = cfg.explorer, L = [];
   if (guest) L.push('<b>SERCAN</b>', `<b>${guest}. WALLET</b>`, '');
+  const top = topHolder(big), line = '🔴'.repeat(9);
+  if (top) L.push(...(top.rank === 1 ? [line, `🔴 <b>${clean(top.best, 30)} ALDI</b>`, '🔴 <b>1 NUMARALI HOLDER</b>', line] : [`${top.dot} <b>${clean(top.best, 30)} aldı</b>`]), '');
   if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${alarmTitle(kind, crew)}!</b> 🔴`, `${crew ? '⏳' : '🐋'} <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));
@@ -254,7 +264,10 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest,
     L.push(`👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   }
   if (gifted && big?.length) L.push('🐳 Listenden alanlar:');
-  for (const [a, label] of (big ?? []).slice(0, 5)) L.push(`• <a href="${ex}/address/${a}">${short(a)}</a> ${clean(label, 40)}`);
+  for (const [a, h] of (big ?? []).map(([a, l]) => [a, holder(l)]).sort((x, y) => x[1].rank - y[1].rank).slice(0, 5)) {
+    const text = clean(h.text, 40);
+    L.push(`${h.dot} ${h.rank <= 5 ? `<b>${text}</b>` : text} · <a href="${ex}/address/${a}">${short(a)}</a>`);
+  }
   const m = info.market ?? mk;
   if (m?.mcap) L.push(`📊 Piyasa değeri: ${usd(m.mcap)}${m.liq ? ` · Likidite: ${usd(m.liq)}` : ''}`);
   if (Number.isFinite(m?.created)) { const h = (Date.now() - m.created) / 36e5; L.push(`🕐 ${h < 1 ? Math.max(1, Math.round(h * 60)) + ' dakika' : h < 48 ? Math.round(h) + ' saat' : Math.round(h / 24) + ' gün'} önce açıldı`); }

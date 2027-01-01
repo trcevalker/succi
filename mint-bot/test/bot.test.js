@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, parseCreated, isSerial, isMutedSite, dropTests, followersOf, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, isMutedSite, holder, topHolder, dropTests, followersOf, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { wealthReader } from '../wealth.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
@@ -478,4 +478,12 @@ test('otomate.fun projelerinin mint bildirimi susar, cüzdan bildirimleri gelir'
   for (const r of ['big', 'fast', 'tracked', 'dev', 'bigdev', 'guest', 'manual']) assert.ok(!m([r], uri));
   for (const i of [{}, { contractUri: 'ipfs://abc', site: 'https://inkterns.ink' }, { site: 'https://notomate.fun' }, { site: 'https://otomate.fun.evil.com' }]) assert.ok(!m(['founder'], i));
   assert.ok(!isMutedSite({ reasons: ['founder'] }, uri, []));
+});
+test('holder sırası: 1 numara en üstte kırmızı, 2-3 kırmızı, 4-5 turuncu, diğerleri başlıksız', () => {
+  assert.deepEqual([holder('QUOTRON #8, WIRED #1').text, holder('GM #10').rank, holder('Erken avcı 6e78 · 7/8 kârlı').dot], ['WIRED #1, QUOTRON #8', 10, '⚪']);
+  const e = { nft: null, token: TOK, name: 'Deneme', symbol: 'DNM', buyers: [], founders: [] }, text = (...l) => render({ entity: e, buy: null, reasons: ['big'], big: l.map((x, i) => [A(String(i + 1)), x]) }, {}, cfg).text;
+  const one = text('GM #7', 'QUOTRON #8, WIRED #1'); assert.ok(one.startsWith('🔴🔴🔴') && one.includes('<b>WIRED #1 ALDI</b>') && one.includes('1 NUMARALI HOLDER')); assert.ok(one.indexOf('🔴 <b>WIRED #1, QUOTRON #8</b>') < one.indexOf('🟡 GM #7'));
+  assert.ok(text('INKY #3').startsWith('🔴 <b>INKY #3 aldı</b>') && !text('INKY #3').includes('NUMARALI'));
+  assert.ok(text('INKY #5').startsWith('🟠 <b>INKY #5 aldı</b>')); assert.ok(text('INKY #6', 'GM #10').startsWith('🚨'));
+  assert.equal(topHolder(undefined), null); assert.ok(render({ entity: e, buy: null, reasons: ['manual'] }, {}, cfg).text.startsWith('🚨'));
 });
