@@ -132,6 +132,12 @@ export async function dropTests(created, max, owners = ownerCount) {
 // Seri koleksiyon basan dev'in projesi gönderilmez. Takip edilen ya da listedeki kişinin kendi projesi istisna.
 export const isSerial = (a, info, max) => !!max && !!a.entity.nft && info.created?.n > max && !a.reasons.some(r => ['manual', 'tracked', 'dev', 'bigdev', 'guest'].includes(r));
 
+// Boş çıkan mint siteleri (MUTE_SITES): kontratı ya da sitesi orayı gösteren projenin yalnız mint ve kurucu bildirimleri susar.
+// Listedeki cüzdanların alımı, kırmızı alarm, zengin ya da tanınan dev, /takip, SERCAN ve /kontrol gelmeye devam eder.
+const host = u => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+export const isMutedSite = (a, info, sites = []) => a.reasons.every(r => ['founder', 'buyers', 'gift', 'sequel'].includes(r))
+  && [info.contractUri, info.site].some(u => sites.some(s => host(u) === s || host(u).endsWith('.' + s)));
+
 export async function enrich(chain, e, cfg) {
   const out = { site: null, x: null, photo: null, opensea: null, fn: null, slug: false }, main = e.nft ?? e.token;
   const idHex = e.nftId != null ? BigInt(e.nftId).toString(16).padStart(64, '0') : null;
@@ -156,7 +162,7 @@ export async function enrich(chain, e, cfg) {
     os?.collection ? osGet(`collections/${encodeURIComponent(os.collection)}`) : null,
   ]);
   const src = linksFromSource(srcs.map(s => [s?.source_code, ...(s?.additional_sources ?? []).map(x => x.source_code)].join('\n')).join('\n'));
-  out.market = mk;
+  out.market = mk; out.contractUri = contractUri;
   if (e.nft) {
     const devs = [...new Set([col?.owner, e.deployer].filter(a => /^0x[0-9a-f]{40}$/i.test(a ?? '')).map(a => a.toLowerCase()))];
     out.created = (await Promise.all(devs.map(a => createdBy(a)))).filter(Boolean).sort((a, b) => b.n - a.n)[0] ?? null;

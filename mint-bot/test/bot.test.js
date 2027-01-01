@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, newState } from '../detector.js';
 import { TRANSFER, SEL, RpcError, decodeString } from '../chain.js';
-import { render, parseCreated, isSerial, dropTests, followersOf, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
+import { render, parseCreated, isSerial, isMutedSite, dropTests, followersOf, ownerCount, toPhoto, safeGet, linksFromSource } from '../info.js';
 import { wealthReader } from '../wealth.js';
 import { score } from '../trust.js';
 import { riskCard, cardSvg, alarmCard } from '../card.js';
@@ -470,4 +470,12 @@ test('SERCAN taraması hata verirse eski bildirimler sürer, kaçan bloklar tekr
   s.det.chain.logs = async (f, t, q) => { if (q.topics[2]?.includes(pad(w)) && !q.address) { asked.push(f); if (asked.length === 1) throw new Error('rpc'); return []; } return all(f, t, q); };
   s.det.state.guestBlock = 1e6 - 5; await s.run(); assert.equal(s.alerts.length, 1); assert.equal(s.det.state.guestBlock, 1e6 - 5);
   await s.det.process(1e6 + 1, 1e6 + 1); assert.deepEqual(asked, [1e6 - 4, 1e6 - 4]); assert.equal(s.det.state.guestBlock, 1e6 + 1);
+});
+test('otomate.fun projelerinin mint bildirimi susar, cüzdan bildirimleri gelir', () => {
+  const sites = ['otomate.fun'], uri = { contractUri: 'https://www.otomate.fun/api/launcher037/x' }, m = (reasons, info) => isMutedSite({ reasons }, info, sites);
+  for (const r of ['founder', 'buyers', 'gift', 'sequel']) assert.ok(m([r], uri));
+  assert.ok(m(['founder'], { site: 'https://otomate.fun/p/1' }));
+  for (const r of ['big', 'fast', 'tracked', 'dev', 'bigdev', 'guest', 'manual']) assert.ok(!m([r], uri));
+  for (const i of [{}, { contractUri: 'ipfs://abc', site: 'https://inkterns.ink' }, { site: 'https://notomate.fun' }, { site: 'https://otomate.fun.evil.com' }]) assert.ok(!m(['founder'], i));
+  assert.ok(!isMutedSite({ reasons: ['founder'] }, uri, []));
 });

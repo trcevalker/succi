@@ -5,7 +5,7 @@ import { Detector, newState } from './detector.js';
 import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
-import { enrich, render, isSerial, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
+import { enrich, render, isSerial, isMutedSite, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -30,6 +30,7 @@ const cfg = {
   seadrop: env('SEADROP', '0') === '1',
   teamMinMcap: num('TEAM_MIN_MCAP', 50000),
   maxCollections: num('MAX_COLLECTIONS', 10),
+  muteSites: env('MUTE_SITES', 'otomate.fun').toLowerCase().split(',').map(s => s.trim()).filter(Boolean),
   giftMinWallets: num('GIFT_MIN_WALLETS', 3),
   devMinUsd: num('DEV_MIN_USD', 25000), devMinFollowers: num('DEV_MIN_FOLLOWERS', 1000), followers: followersOf,
   trackAgeHours: num('TRACK_AGE_HOURS', 168), maxMcapUsd: num('MAX_MCAP_USD', 50000), bigMinWallets: num('BIG_MIN_WALLETS', 2),
@@ -99,6 +100,7 @@ async function compose(a) {
   const e = a.entity;
   const [info, trust] = await Promise.all([enrich(chain, e, cfg),
     e.token ? Promise.race([analyze(chain, e, cfg).catch(x => { log('risk analizi yapılamadı:', x.message); return null; }), sleep(25000).then(() => null)]) : null]);
+  if (isMutedSite(a, info, cfg.muteSites)) return null;
   if (isSerial(a, info, cfg.maxCollections)) info.created = await dropTests(info.created, cfg.maxCollections);
   if (isSerial(a, info, cfg.maxCollections)) return null;
   info.trust = trust;
@@ -127,7 +129,7 @@ async function sendLoop() {
     if (!a) { await sleep(500); continue; }
     try {
       const msgs = await compose(a);
-      if (!msgs) { log('atlandı, seri koleksiyoncu:', a.entity.name); state.outbox.shift(); save(); continue; }
+      if (!msgs) { log('atlandı, seri koleksiyoncu ya da susturulan site:', a.entity.name); state.outbox.shift(); save(); continue; }
       await deliver(owner(), a, undefined, msgs);
       for (const [g, thread] of Object.entries(state.groups)) await deliver(g, a, thread || undefined, msgs, true).catch(x => {
         log('gruba gönderilemedi:', x.message);
@@ -171,7 +173,7 @@ Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 ♻️ böyle bir token yakılarak NFT'ye dönüşünce
 🎁 tokenını satın alan ${cfg.giftMinWallets} kişiye NFT'si sonradan gelince
 🚫 OpenSea'de ${cfg.maxCollections} taneden fazla koleksiyon çıkarmış dev'lerin projelerini göndermem (kimsenin almadığı denemeler sayılmaz)
-${cfg.seadrop ? '' : '🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
+${cfg.muteSites.length ? `🚫 ${cfg.muteSites.join(', ')} üzerinden çıkan projelerin mint ve kurucu bildirimlerini göndermem (listendeki cüzdanlar alırsa yine haber veririm)\n` : ''}${cfg.seadrop ? '' : '🚫 Mint yeri OpenSea (SeaDrop) olan NFT\'leri göndermem'}
 
 /takip 0x... İsim - cüzdanı takip et
 /takipsil 0x... - takipten çıkar
