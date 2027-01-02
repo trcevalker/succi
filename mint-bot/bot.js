@@ -6,7 +6,6 @@ import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
 import { enrich, render, isSerial, isMutedSite, topHolder, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
-import { remember, refresh, report } from './score.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -105,7 +104,6 @@ async function compose(a) {
   if (isSerial(a, info, cfg.maxCollections)) info.created = await dropTests(info.created, cfg.maxCollections);
   if (isSerial(a, info, cfg.maxCollections)) return null;
   info.trust = trust;
-  a.mcapNow = info.market?.mcap ?? a.market?.mcap ?? null;
   const msg = { ...render(a, info, cfg), photo: info.photo };
   const usd = n => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`;
   if (a.alarm) msg.photo = await alarmCard({ name: e.name, symbol: e.symbol, photo: info.photo, who: a.who, worth: a.worth && usd(a.worth), team: a.team, title: alarmTitle(e.nft && e.token ? 'Token + NFT' : e.nft ? 'NFT' : 'Token', a.team) })
@@ -137,21 +135,12 @@ async function sendLoop() {
         log('gruba gönderilemedi:', x.message);
         if (x.status === 403) delete state.groups[g]; // bot gruptan çıkarılmış
       });
-      remember(state, a, a.mcapNow);
       log('bildirim:', a.entity.name, a.reasons.join('+'));
     } catch (e) {
       log('gönderilemedi:', e.message);
       if (e.status !== 400) { await sleep(10000); continue; }
     }
     state.outbox.shift(); save();
-  }
-}
-
-// Karne için bildirilen tokenların değeri 10 dakikada bir yenilenir. Hata olursa bildirimler etkilenmez.
-async function scoreLoop() {
-  for (;;) {
-    try { await refresh(state); save(); } catch (e) { log('karne yenilenemedi:', e.message); }
-    await sleep(6e5);
   }
 }
 
@@ -190,8 +179,6 @@ ${cfg.muteSites.length ? `🚫 ${cfg.muteSites.join(', ')} üzerinden çıkan pr
 /takipsil 0x... - takipten çıkar
 /takipliste - takip ettiklerin
 /limit 50 - en fazla piyasa değeri (bin dolar)
-
-/sonuc - bildirdiğim tokenlar sonra ne yaptı? (/sonuc 1 yazarsan son 1 gün)
 
 /durum - çalışıyor muyum?
 /tokenac - sıradan tokenları da bildir (çok bildirim gelir)
@@ -249,8 +236,6 @@ async function commandLoop() {
             await tg.send(id, { text: `🐳 Hazır büyük cüzdan: ${Object.keys(cfg.bigWallets).filter(a => !state.unwatch[a]).length}\n⭐ Senin eklediğin: ${lines.length}` });
             if (!lines.length) await tg.send(id, { text: 'Liste boş. Eklemek için: /takip 0xCüzdanAdresi İsim' });
             for (let i = 0; i < lines.length; i += 30) await tg.send(id, { text: lines.slice(i, i + 30).join('\n') });
-          } else if (cmd === '/sonuc') {
-            await tg.send(id, { text: report(state, Math.min(14, Math.max(1, Math.round(Number(arg)) || 7))) });
           } else if (cmd === '/limit') {
             const k = Number(arg);
             if (!(k >= 1 && k <= 100000)) await tg.send(id, { text: `Şu anki sınır: ${cfg.maxMcapUsd / 1000}K dolar. Değiştirmek için örnek: /limit 50` });
@@ -266,4 +251,4 @@ async function commandLoop() {
 }
 
 log('bot başladı.', owner() ? '' : 'Telegramda botuna /start yaz.');
-await Promise.all([scanLoop(), sendLoop(), commandLoop(), scoreLoop()]);
+await Promise.all([scanLoop(), sendLoop(), commandLoop()]);
