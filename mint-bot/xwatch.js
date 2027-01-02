@@ -85,7 +85,7 @@ export class XWatch {
   }
 
   // Yazılı tweet listesi bozuksa yedekler: vxTwitter'ın son tweetleri ve fotoğraflı tweetler.
-  async posts(handle, id) {
+  async posts(handle, id, list = []) {
     const fx = async (kind, more = '') => {
       const r = await this.get(`https://api.fxtwitter.com/2/profile/id:${id}/${kind}?count=20${more}`), list = r?.ok && (await r.json().catch(() => null))?.results;
       return Array.isArray(list) ? list.map(p => ({ by: p.author?.screen_name, text: `${p.text ?? ''} ${JSON.stringify(p.raw_text ?? '')}`, at: Date.parse(p.created_at), url: p.url })) : null;
@@ -97,7 +97,35 @@ export class XWatch {
     const main = await fx('statuses') ?? await fx('statuses', '&with_replies=1'); // ikisi X'te ayrı yerden okunuyor, biri bozukken öbürü çalışabiliyor
     if (main) return main;
     const rest = (await Promise.all([fx('media'), vx()])).filter(Boolean);
+    const extra = await this.backup(handle, id, list);
+    if (extra) rest.push(extra);
     return rest.length ? rest.flat() : null;
+  }
+
+  // Yazılı liste bozukken: tweet sayısı (bu sorgu kesintide de çalışıyor) artmışsa XFlux'tan okunur.
+  // Ücretsiz XFlux anahtarı ayda 1000, dakikada 3 istek; hak aya yayılır.
+  async backup(handle, id, list) {
+    if (!this.cfg.xflux || this.now() < (this.xfWait ?? 0)) return null;
+    const r = await this.get(`https://api.fxtwitter.com/2/profile/id:${id}?t=${this.now()}`);
+    const count = r?.ok ? (await r.json().catch(() => null))?.user?.statuses : null;
+    if (count == null || list.every(w => w.read?.count === count && w.read.tries >= 2)) return null;
+    const day = new Date(this.now()).toISOString().slice(0, 10), month = day.slice(0, 7);
+    if (this.s.xf?.month !== month) this.s.xf = { month, n: 0 };
+    if (this.s.xf.n >= Math.min(950, 60 + 32 * Number(day.slice(8)))) return null;
+    this.xfWait = this.now() + 21000;
+    const x = await this.get(`https://www.xfluxapi.com/api/v1/users/${handle}/tweets?limit=20`, { authorization: `Bearer ${this.cfg.xflux}` });
+    if (!x?.ok) {
+      const bad = x?.status === 401, full = x?.status === 429 && /QUOTA/.test(await x.text().catch(() => ''));
+      this.log('XFlux:', x?.status ?? 'bağlantı yok');
+      this.xfWait = this.now() + (bad || full ? 60 : 1) * MIN;
+      if (bad && !this.xfBad) { this.xfBad = true; this.onProblem('XFlux anahtarı geçersiz'); }
+      return null;
+    }
+    this.xfBad = false; this.s.xf.n++;
+    const data = (await x.json().catch(() => null))?.data;
+    if (!Array.isArray(data)) return null;
+    for (const w of list) w.read = { count, tries: w.read?.count === count ? w.read.tries + 1 : 1 }; // ilk yanıt eski olabilir, bir kez daha bakılır
+    return data.filter(p => String(p.author_id) === String(id)).map(p => ({ by: handle, text: `${p.text ?? ''} ${JSON.stringify(p.entities ?? '')}`, at: Date.parse(p.created_at), url: `https://x.com/${handle}/status/${p.id}` }));
   }
 
   smartFollowers(id) { return Object.keys(this.smart).filter(h => this.follows[h]?.includes(id)); }
@@ -185,7 +213,7 @@ export class XWatch {
         for (const w of list) { w.next = now + 15 * MIN; delete w.user; }
         continue;
       }
-      const posts = await this.posts(handle, user.id);
+      const posts = await this.posts(handle, user.id, list);
       if (!posts) continue;
       for (const w of list) {
         const post = findPost(posts, handle, w.token, w.at);

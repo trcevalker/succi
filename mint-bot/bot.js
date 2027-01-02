@@ -45,7 +45,7 @@ const cfg = {
   guests: JSON.parse(readFileSync(new URL('sercan.json', import.meta.url), 'utf8')), // SERCAN listesi: her token alımı bildirilir
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
-  xwatch: { on: env('X_WATCH', '1') === '1', minFollowers: num('X_MIN_FOLLOWERS', 500), minSmart: num('X_MIN_SMART', 1), hours: 3, bearer: env('X_BEARER', '') },
+  xwatch: { on: env('X_WATCH', '1') === '1', minFollowers: num('X_MIN_FOLLOWERS', 500), minSmart: num('X_MIN_SMART', 1), hours: 3, bearer: env('X_BEARER', ''), xflux: env('XFLUX_KEY', '') },
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
     '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },
@@ -240,7 +240,7 @@ async function commandLoop() {
         try {
           if (cmd === '/durum') {
             const es = Object.values(state.entities), ago = Math.round((Date.now() - lastOk) / 1000);
-            await tg.send(id, { text: `${ago < 120 ? '✅ Çalışıyorum' : '⚠️ Ink ağına ulaşmakta zorlanıyorum'}\nSon başarılı tarama: ${ago} sn önce\nSon blok: ${state.lastBlock}\nTakip edilen cüzdan: ${Object.keys(state.watch).length}\nİzlenen yeni proje: ${es.filter(e => !e.done).length}${cfg.xwatch.on ? `\n𝕏 kontrolü: ${xw.official ? '✅ resmi API' : cfg.xwatch.bearer ? `⚠️ ücretsiz yol (resmi API: ${xw.problem ?? 'yanıt bekleniyor'})` : 'ücretsiz yol (gecikebilir)'} · izlenen ${xw.s.watch.length} token` : ''}` });
+            await tg.send(id, { text: `${ago < 120 ? '✅ Çalışıyorum' : '⚠️ Ink ağına ulaşmakta zorlanıyorum'}\nSon başarılı tarama: ${ago} sn önce\nSon blok: ${state.lastBlock}\nTakip edilen cüzdan: ${Object.keys(state.watch).length}\nİzlenen yeni proje: ${es.filter(e => !e.done).length}${cfg.xwatch.on ? `\n𝕏 kontrolü: ${xw.official ? '✅ resmi API' : cfg.xwatch.bearer ? `⚠️ ücretsiz yol (resmi API: ${xw.problem ?? 'yanıt bekleniyor'})` : cfg.xwatch.xflux ? (xw.xfBad ? '⚠️ ücretsiz yol (XFlux anahtarı geçersiz)' : `✅ ücretsiz yol + yedek (bu ay ${xw.s.xf?.n ?? 0}/1000)`) : 'ücretsiz yol (gecikebilir)'} · izlenen ${xw.s.watch.length} token` : ''}` });
           } else if (cmd === '/tokenac' || cmd === '/tokenkapat') {
             state.watchTokens = cfg.watchTokens = cmd === '/tokenac'; save();
             await tg.send(id, { text: cfg.watchTokens ? '✅ Sıradan tokenlar da bildirilecek.' : '🔕 Sıradan tokenlar kapalı. NFT, Token + NFT ve takip ettiğin cüzdanlar gelmeye devam eder.' });

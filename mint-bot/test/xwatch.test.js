@@ -105,3 +105,27 @@ test('resmi API: bakiye bitince bir kez haber verir, ücretsiz yola geçer, düz
   status = 200; clock.t += 11 * 60000; await w.check();
   assert.ok(w.official && w.problem === null);
 });
+
+test('tweet listesi kesikken: yalnız tweet sayısı artınca XFlux sorulur, CA bulunur', async () => {
+  const s = { watch: [{ token: CA, handle: 'dawn', site: 'Hookit', at, next: 0 }], seen: {} }, clock = { t: now }, sent = [], problems = [];
+  let count = 41, data = [], status = 200, asked = 0;
+  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, hours: 3, xflux: 'xflux_gizli' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
+    fetchFn: async (u, o) => {
+      if (u.includes('xfluxapi')) { asked++; assert.equal(o.headers.authorization, 'Bearer xflux_gizli'); return new Response(JSON.stringify({ data }), { status }); }
+      assert.ok(!o.headers.authorization); // anahtar başka siteye gitmez
+      if (u.includes('with_tweets') || u.includes('/statuses') || u.includes('/media')) return new Response('{"code":500,"results":[]}', { status: 500 });
+      if (u.includes('vxtwitter')) return new Response(user('5', 614));
+      return new Response(JSON.stringify({ user: { id: '5', statuses: count } }));
+    } });
+  const turn = async () => { clock.t += 22000; await w.check(); };
+  await turn(); await turn(); await turn(); await turn();
+  assert.equal(asked, 2); // sayı değişmedikçe hak harcanmaz
+  count = 42; data = [{ id: '8', text: `CA: ${CA}`, author_id: '9', created_at: new Date(now).toISOString() }];
+  await turn(); assert.equal(sent.length, 0); // başka hesabın tweeti sayılmaz
+  data[0].author_id = '5'; await turn();
+  assert.deepEqual([asked, sent.length, sent[0].url, s.xf.n], [4, 1, 'https://x.com/dawn/status/8', 4]);
+  s.watch = [{ token: a(7), handle: 'dawn', site: 'Hookit', at: clock.t, next: 0 }]; status = 401;
+  await turn(); await turn();
+  assert.deepEqual([asked, problems], [5, ['XFlux anahtarı geçersiz']]);
+  clock.t += 3600000; status = 200; s.xf.n = 950; await w.check(); assert.equal(asked, 5); // aylık hak korunur
+});
