@@ -74,6 +74,8 @@ test('bildirim yazısı: takipçi, smart takipçi, tweet linki ve CA', () => {
   const m = render({ entity: e, reasons: ['xpost'], xpost: x }, {}, { explorer: 'https://e' });
   for (const t of ["CA'yı kendisi paylaştı", '614 takipçi', 'Ekim 2026', 'https://x.com/dawn/status/1', `<code>${CA}</code>`]) assert.ok(m.text.includes(t), t);
   assert.ok(!m.text.includes('🔴') && m.text.length < 1024);
+  assert.ok(m.text.startsWith(`${'🟣'.repeat(9)}\n🚀 <b>HOOKIT'TE TOKEN BASILDI</b>`));
+  assert.ok(render({ entity: e, reasons: ['xpost'], xpost: { ...x, site: 'Sentry' } }, {}, { explorer: 'https://e' }).text.startsWith(`${'🔵'.repeat(9)}\n🚀 <b>SENTRY'DE TOKEN BASILDI</b>`));
   const big = render({ entity: e, reasons: ['xpost'], xpost: { ...x, smart: ['a', 'b', 'c'] } }, {}, { explorer: 'https://e' }).text;
   assert.match(big, /TANINMIŞLARIN TAKİP ETTİĞİ HESAP[\s\S]*Smart takipçi: 3<\/b> · @a, @b, @c/);
 });

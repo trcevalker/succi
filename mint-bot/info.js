@@ -227,8 +227,9 @@ export function holder(label) {
 }
 // Alanların en önemlisi: ilk 5 holder değilse null.
 export const topHolder = big => { const h = (big ?? []).map(([, l]) => holder(l)).sort((a, b) => a.rank - b.rank)[0]; return h?.rank <= 5 ? h : null; };
-function xpostText({ handle, site, followers, joined, smart, url, minutes }) {
-  const L = [`𝕏 <b>Tokenın X hesabı CA'yı kendisi paylaştı</b> · ${site}'de çıktıktan ${minutes < 1 ? 'hemen' : `${minutes} dakika`} sonra`,
+const AT = { Hookit: "HOOKIT'TE", Sentry: "SENTRY'DE" };
+function xpostText({ handle, followers, joined, smart, url, minutes }) {
+  const L = [`✅ <b>Tokenın X hesabı CA'yı kendisi paylaştı</b> · token çıktıktan ${minutes < 1 ? 'hemen' : `${minutes} dakika`} sonra`,
     `👥 <a href="https://x.com/${handle}">@${handle}</a> · <b>${followers.toLocaleString('tr-TR')} takipçi</b>${joined ? ` · hesap açılışı: ${new Date(joined).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}` : ''}`];
   if (smart.length) L.push(`🧠 <b>Smart takipçi: ${smart.length}</b> · ${smart.slice(0, 6).map(h => '@' + esc(h)).join(', ')}${smart.length > 6 ? '…' : ''}`);
   const post = httpUrl(url?.replace('//twitter.com/', '//x.com/'));
@@ -258,9 +259,13 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest,
   if (guest) L.push('<b>SERCAN</b>', `<b>${guest}. WALLET</b>`, '');
   const top = topHolder(big), line = '🔴'.repeat(9);
   if (top) L.push(...(top.rank === 1 ? [line, `🔴 <b>${clean(top.best, 30)} ALDI</b>`, '🔴 <b>1 NUMARALI HOLDER</b>', line] : [`${top.dot} <b>${clean(top.best, 30)} aldı</b>`]), '');
-  if (xpost && (xpost.followers >= 5000 || xpost.smart.length >= 3)) L.push(line, `🔴 <b>${xpost.smart.length >= 3 ? 'TANINMIŞLARIN TAKİP ETTİĞİ HESAP' : 'BÜYÜK X HESABI'}</b>`, line, '');
+  if (xpost) { // öbür bildirimlerle karışmasın diye kendi başlığı var: Hookit mor, Sentry mavi, büyük hesap kırmızı
+    const big = xpost.smart.length >= 3 ? 'TANINMIŞLARIN TAKİP ETTİĞİ HESAP' : xpost.followers >= 5000 ? 'BÜYÜK X HESABI' : null;
+    const dot = big ? '🔴' : xpost.site === 'Sentry' ? '🔵' : '🟣', bar = dot.repeat(9);
+    L.push(bar, `🚀 <b>${AT[xpost.site]} TOKEN BASILDI</b>`, '𝕏 <b>HESABI CA\'YI PAYLAŞTI</b>', ...(big ? [`🔴 <b>${big}</b>`] : []), bar, '');
+  }
   if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${alarmTitle(kind, crew)}!</b> 🔴`, `${crew ? '⏳' : '🐋'} <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
-  L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
+  L.push(`${xpost ? '🪙' : '🚨'} <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));
   if (b && !b.paid) L.push(...(b.worth ? [`💰 Alım: ~$${Math.round(b.worth).toLocaleString('tr-TR')}`] : []), `👤 Alıcı: <a href="${ex}/address/${b.buyer}">${short(b.buyer)}</a>`);
   else if (b) {
