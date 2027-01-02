@@ -8,7 +8,7 @@ const ZERO_ADDR = '0x' + '0'.repeat(40), DEAD = '0x' + '0'.repeat(36) + 'dead';
 const V4_MANAGER = '0x360e68faccca8ca495c1b759fd9eee466db9fb32', V4_SWAP = '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f';
 // Havuz takası: Uniswap V4, V3, V2.
 const SWAPS = [V4_SWAP, '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822'];
-export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {}, guests: {}, guestBlock: 0 });
+export const newState = () => ({ lastBlock: 0, owner: null, entities: {}, index: {}, old: {}, outbox: [], watch: {}, unwatch: {}, seen: {}, hits: {}, alias: {}, skip: {}, launches: {}, groups: {}, makers: {}, guests: {}, guestBlock: 0, history: [] });
 
 // Bir projenin en büyük 5 sahibinden biri ("HKT #1" … "HKT #5"): tek başına alması yeter.
 export const isTop5 = label => /#[1-5](?!\d)/.test(label ?? '');
