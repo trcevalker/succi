@@ -70,7 +70,8 @@ export class XWatch {
       }
     }
     for (const [t, at] of Object.entries(seen)) if (at < now - 6 * HOUR) delete seen[t];
-    this.s.watch = watch.filter(w => now < w.at + this.cfg.hours * HOUR);
+    // Süre dolarken tweet listesi kesikse o aradaki paylaşım kaçmasın diye en çok bir o kadar daha beklenir.
+    this.s.watch = watch.filter(w => now < w.at + this.cfg.minutes * (w.blind ? 2 : 1) * MIN);
   }
 
   // Hesap numarası, takipçi sayısı ve açılış tarihi. Yeni hesapları ada göre çoğunlukla yalnız vxTwitter buluyor.
@@ -95,10 +96,11 @@ export class XWatch {
       return Array.isArray(list) ? list.map(p => ({ by: p.user_screen_name, text: p.text ?? '', at: Date.parse(p.date), url: p.tweetURL })) : null;
     };
     const main = await fx('statuses') ?? await fx('statuses', '&with_replies=1'); // ikisi X'te ayrı yerden okunuyor, biri bozukken öbürü çalışabiliyor
+    for (const w of list) w.blind = !main;
     if (main) return main;
     const rest = (await Promise.all([fx('media'), vx()])).filter(Boolean);
     const extra = await this.backup(handle, id, list);
-    if (extra) rest.push(extra);
+    if (extra) { rest.push(extra); for (const w of list) w.blind = false; }
     return rest.length ? rest.flat() : null;
   }
 
@@ -164,7 +166,7 @@ export class XWatch {
     const d = r?.ok ? await r.json().catch(() => null) : null;
     if (!d) return this.failed(r, list);
     this.officialAt = now; this.problem = null;
-    for (const w of list) w.nextX = now + (now - w.at < 30 * MIN ? 10000 : MIN);
+    for (const w of list) { w.nextX = now + 10000; w.blind = false; }
     const users = new Map((d.includes?.users ?? []).map(u => [u.id, u]));
     const posts = (d.data ?? []).map(p => ({ by: users.get(p.author_id)?.username, author: p.author_id, text: `${p.text} ${(p.entities?.urls ?? []).map(u => u.expanded_url).join(' ')}`, at: Date.parse(p.created_at), url: `https://x.com/${users.get(p.author_id)?.username}/status/${p.id}` }));
     for (const w of list) {
@@ -204,10 +206,9 @@ export class XWatch {
     for (const w of this.s.watch) if (w.next <= now) due.set(w.handle, [...(due.get(w.handle) ?? []), w]);
     for (const [handle, list] of due) {
       if (handle !== [...due.keys()][0]) await this.pause(1000); // ücretsiz servisi yormamak için
-      const age = now - Math.max(...list.map(w => w.at));
-      for (const w of list) w.next = now + (age < 30 * MIN ? 20000 : 3 * MIN);
+      for (const w of list) w.next = now + 10000;
       const user = list.find(w => w.user)?.user ?? await this.profile(handle);
-      if (!user) { for (const w of list) w.next = now + (age < 30 * MIN ? 1 : 10) * MIN; continue; } // servis bazen "çok istek" diyor
+      if (!user) { for (const w of list) w.next = now + 30000; continue; } // servis bazen "çok istek" diyor
       for (const w of list) w.user = user;
       if (!this.passes(user)) { // küçük hesap: seyrek bak, bu arada büyüyebilir
         for (const w of list) { w.next = now + 15 * MIN; delete w.user; }

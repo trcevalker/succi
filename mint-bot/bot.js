@@ -45,7 +45,7 @@ const cfg = {
   guests: JSON.parse(readFileSync(new URL('sercan.json', import.meta.url), 'utf8')), // SERCAN listesi: her token alımı bildirilir
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
-  xwatch: { on: env('X_WATCH', '1') === '1', minFollowers: num('X_MIN_FOLLOWERS', 500), minSmart: num('X_MIN_SMART', 1), hours: 3, bearer: env('X_BEARER', ''), xflux: env('XFLUX_KEY', '') },
+  xwatch: { on: env('X_WATCH', '1') === '1', minFollowers: num('X_MIN_FOLLOWERS', 500), minSmart: num('X_MIN_SMART', 1), minutes: num('X_MINUTES', 10), bearer: env('X_BEARER', ''), xflux: env('XFLUX_KEY', '') },
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
     '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },

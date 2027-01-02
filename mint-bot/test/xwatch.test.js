@@ -33,7 +33,7 @@ function setup(api, opt = {}) {
     return hit == null ? new Response('{}', { status: 500 }) : new Response(typeof hit === 'string' ? hit : JSON.stringify(hit));
   };
   const clock = { t: now };
-  const w = new XWatch({ state, cfg: { minFollowers: 500, minSmart: 1, hours: 3 }, onMatch: async x => { sent.push(x); }, fetchFn, now: () => clock.t, pause: async () => {}, ...opt });
+  const w = new XWatch({ state, cfg: { minFollowers: 500, minSmart: 1, minutes: 10 }, onMatch: async x => { sent.push(x); }, fetchFn, now: () => clock.t, pause: async () => {}, ...opt });
   return { w, sent, calls, state, clock };
 }
 const user = (id, f) => `{"created_at":"Sun Oct 04 18:11:45 +0000 2026","followers_count":${f},"id":${id},"screen_name":"q"}`;
@@ -97,7 +97,7 @@ test('resmi API: tek sorguda arar, CA paylaşan hesabı bildirir, ücretsiz serv
 test('resmi API: bakiye bitince bir kez haber verir, ücretsiz yola geçer, düzelince geri döner', async () => {
   let status = 402; const problems = [];
   const s = { watch: [{ token: CA, handle: 'dawn', site: 'Hookit', at, next: 0 }], seen: {} }, clock = { t: now }, sent = [];
-  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, hours: 3, bearer: 'k' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
+  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, minutes: 10, bearer: 'k' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
     fetchFn: async u => u.includes('api.x.com') ? new Response('{"meta":{"result_count":0}}', { status }) : u.includes('vxtwitter') ? new Response(user('5', 614)) : new Response(JSON.stringify({ results: [] })) });
   await w.check(); clock.t += 11 * 60000; await w.check();
   assert.deepEqual(problems, ['X API bakiyesi bitmiş']);
@@ -109,7 +109,7 @@ test('resmi API: bakiye bitince bir kez haber verir, ücretsiz yola geçer, düz
 test('tweet listesi kesikken: yalnız tweet sayısı artınca XFlux sorulur, CA bulunur', async () => {
   const s = { watch: [{ token: CA, handle: 'dawn', site: 'Hookit', at, next: 0 }], seen: {} }, clock = { t: now }, sent = [], problems = [];
   let count = 41, data = [], status = 200, asked = 0;
-  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, hours: 3, xflux: 'xflux_gizli' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
+  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, minutes: 10, xflux: 'xflux_gizli' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
     fetchFn: async (u, o) => {
       if (u.includes('xfluxapi')) { asked++; assert.equal(o.headers.authorization, 'Bearer xflux_gizli'); return new Response(JSON.stringify({ data }), { status }); }
       assert.ok(!o.headers.authorization); // anahtar başka siteye gitmez
@@ -128,4 +128,15 @@ test('tweet listesi kesikken: yalnız tweet sayısı artınca XFlux sorulur, CA 
   await turn(); await turn();
   assert.deepEqual([asked, problems], [5, ['XFlux anahtarı geçersiz']]);
   clock.t += 3600000; status = 200; s.xf.n = 950; await w.check(); assert.equal(asked, 5); // aylık hak korunur
+});
+
+test('10 dakika izler; süre dolarken liste kesikse en çok 20 dakika', async () => {
+  const s = { watch: [], seen: {} }, clock = { t: now };
+  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, minutes: 10 }, onMatch: async () => {}, now: () => clock.t, pause: async () => {}, fetchFn: async () => new Response('{}', { status: 500 }) });
+  w.launches = async () => [];
+  const put = o => { s.watch = [{ token: CA, handle: 'dawn', at: now, next: 0, ...o }]; };
+  const left = async min => { clock.t = now + min * 60000; await w.scan(); return w.s.watch.length; };
+  put(); assert.deepEqual([await left(9), await left(11)], [1, 0]);
+  put({ user: { id: '5', followers: 614 } }); clock.t = now; await w.check();
+  assert.deepEqual([await left(11), await left(21)], [1, 0]);
 });
