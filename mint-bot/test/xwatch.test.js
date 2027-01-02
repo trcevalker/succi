@@ -77,3 +77,31 @@ test('bildirim yazısı: takipçi, smart takipçi, tweet linki ve CA', () => {
   const big = render({ entity: e, reasons: ['xpost'], xpost: { ...x, smart: ['a', 'b', 'c'] } }, {}, { explorer: 'https://e' }).text;
   assert.match(big, /TANINMIŞLARIN TAKİP ETTİĞİ HESAP[\s\S]*Smart takipçi: 3<\/b> · @a, @b, @c/);
 });
+
+test('resmi API: tek sorguda arar, CA paylaşan hesabı bildirir, ücretsiz servise gitmez', async () => {
+  const { w, sent, calls, clock } = setup({ 'api.x.com': { data: [
+    { id: '11', author_id: '5', text: `LIVE ${CA.toUpperCase().replace('0X', '0x')}`, created_at: new Date(now).toISOString() },
+    { id: '12', author_id: '6', text: 'gel', created_at: new Date(now).toISOString(), entities: { urls: [{ expanded_url: 'https://www.hookit.fun/' + a(3) }] } },
+  ], includes: { users: [{ id: '5', username: 'Dawn', created_at: '2026-10-04T18:11:45Z', public_metrics: { followers_count: 614 } }, { id: '6', username: 'tiny', public_metrics: { followers_count: 9 } }] } } });
+  w.cfg.bearer = 'gizli';
+  w.s.watch = [['dawn', a(1)], ['dawn', CA], ['tiny', a(3)], ['q', a(4)], ['r', a(5)], ['s', a(6)]].map(([handle, token]) => ({ token, handle, site: 'Hookit', at, next: 0 }));
+  await w.check();
+  assert.deepEqual(sent.map(x => [x.token, x.followers, x.url, x.minutes]), [[CA, 614, 'https://x.com/Dawn/status/11', 1]]);
+  assert.ok(calls.every(c => c.startsWith('https://api.x.com/')) && calls.length === 2); // 6 token 2 sorguya sığar
+  for (const c of calls) assert.ok(new URL(c).searchParams.get('query').length <= 512);
+  await w.check(); assert.equal(calls.length, 2); // 10 saniye dolmadan yeniden aramaz
+  clock.t += 11000; await w.check();
+  assert.ok(!calls.slice(2).some(c => c.includes('tiny')) && sent.length === 1 && w.official);
+});
+
+test('resmi API: bakiye bitince bir kez haber verir, ücretsiz yola geçer, düzelince geri döner', async () => {
+  let status = 402; const problems = [];
+  const s = { watch: [{ token: CA, handle: 'dawn', site: 'Hookit', at, next: 0 }], seen: {} }, clock = { t: now }, sent = [];
+  const w = new XWatch({ state: { x: s }, cfg: { minFollowers: 500, minSmart: 1, hours: 3, bearer: 'k' }, onMatch: async x => { sent.push(x); }, onProblem: p => problems.push(p), now: () => clock.t, pause: async () => {},
+    fetchFn: async u => u.includes('api.x.com') ? new Response('{"meta":{"result_count":0}}', { status }) : u.includes('vxtwitter') ? new Response(user('5', 614)) : new Response(JSON.stringify({ results: [] })) });
+  await w.check(); clock.t += 11 * 60000; await w.check();
+  assert.deepEqual(problems, ['X API bakiyesi bitmiş']);
+  assert.ok(!w.official && s.watch[0].user);
+  status = 200; clock.t += 11 * 60000; await w.check();
+  assert.ok(w.official && w.problem === null);
+});
