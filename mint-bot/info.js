@@ -227,9 +227,18 @@ export function holder(label) {
 }
 // Alanların en önemlisi: ilk 5 holder değilse null.
 export const topHolder = big => { const h = (big ?? []).map(([, l]) => holder(l)).sort((a, b) => a.rank - b.rank)[0]; return h?.rank <= 5 ? h : null; };
+function xpostText({ handle, site, followers, joined, smart, url, minutes }) {
+  const L = [`𝕏 <b>Tokenın X hesabı CA'yı kendisi paylaştı</b> · ${site}'de çıktıktan ${minutes < 1 ? 'hemen' : `${minutes} dakika`} sonra`,
+    `👥 <a href="https://x.com/${handle}">@${handle}</a> · <b>${followers.toLocaleString('tr-TR')} takipçi</b>${joined ? ` · hesap açılışı: ${new Date(joined).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}` : ''}`];
+  if (smart.length) L.push(`🧠 <b>Smart takipçi: ${smart.length}</b> · ${smart.slice(0, 6).map(h => '@' + esc(h)).join(', ')}${smart.length > 6 ? '…' : ''}`);
+  const post = httpUrl(url?.replace('//twitter.com/', '//x.com/'));
+  if (post) L.push(`🐦 <a href="${esc(post)}">Paylaştığı tweeti aç</a>`);
+  return L.join('\n');
+}
 const DOT = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴', gray: '⚪' };
 
-export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk }, info, cfg) {
+export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest, big, devBalance, wealth, fans, gifted, prev, alarm, worth, team: crew, market: mk, xpost }, info, cfg) {
+  if (xpost) info = { ...info, x: `https://x.com/${xpost.handle}` };
   const fansText = fans && `${fans.n.toLocaleString('tr-TR')} takipçi${fans.name ? ` (${clean(fans.name, 40)})` : ''}`;
   const team = prev ?? (b?.nftCount ? b.via : null); // projenin arkasındaki tutmuş token: site ve X'i oradan da bulunur
   if (team) info = { ...info, site: info.site ?? team.site, x: info.x ?? team.x };
@@ -243,11 +252,13 @@ export function render({ entity: e, buy: b, reasons, who, hunter, wallet, guest,
     bigdev: crew ? `🛠 <b>Beklediğin ekip yeni proje çıkardı</b> (${clean(who, 40)})` : wealth ? `💎🛠 <b>Zengin bir cüzdan yeni proje çıkardı</b> · toplam ~$${Math.round(wealth.usd / 1e3)}K varlığı var (${Object.entries(wealth.by).filter(([, v]) => v >= 1000).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} $${Math.round(v / 1e3)}K`).join(', ')})${fans ? ` · OpenSea'de ${fansText}` : ''}` : fans ? `🌟🛠 <b>OpenSea'de tanınan biri yeni proje çıkardı</b> · ${fansText}` : `🐋🛠 <b>Listendeki büyük cüzdan yeni proje çıkardı</b>${who ? ` (${clean(who, 40)})` : ''}${devBalance ? ` · ${eth(devBalance)} ETH` : ''}`,
     sequel: `🧬 <b>${clean(prev?.symbol, 15) || 'Tutmuş bir proje'} ekibi yeni ${kind} kurdu</b> · önceki tokenı ${prev ? usd(prev.mcap) : ''} değerde\n⏳ Mint henüz açılmamış olabilir, siteyi ve X hesabını takip et`,
     dev: `🛠 <b>Takip ettiğin ${clean(who, 40)} yeni kontrat çıkardı</b>`, manual: '🔎 İstediğin kontratın özeti', guest: '🛒 <b>Token aldı</b>',
+    xpost: xpost && xpostText(xpost),
   };
   const ex = cfg.explorer, L = [];
   if (guest) L.push('<b>SERCAN</b>', `<b>${guest}. WALLET</b>`, '');
   const top = topHolder(big), line = '🔴'.repeat(9);
   if (top) L.push(...(top.rank === 1 ? [line, `🔴 <b>${clean(top.best, 30)} ALDI</b>`, '🔴 <b>1 NUMARALI HOLDER</b>', line] : [`${top.dot} <b>${clean(top.best, 30)} aldı</b>`]), '');
+  if (xpost && (xpost.followers >= 5000 || xpost.smart.length >= 3)) L.push(line, `🔴 <b>${xpost.smart.length >= 3 ? 'TANINMIŞLARIN TAKİP ETTİĞİ HESAP' : 'BÜYÜK X HESABI'}</b>`, line, '');
   if (alarm) L.push('🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', `🔴 <b>KIRMIZI ALARM: ${alarmTitle(kind, crew)}!</b> 🔴`, `${crew ? '⏳' : '🐋'} <b>${clean(who, 40)}</b>${worth ? ` · Ink'te yaklaşık ${usd(worth)} varlığı var` : ''}`, '🚨🔴🚨🔴🚨🔴🚨🔴🚨🔴', '');
   L.push(`🚨 <b>${clean(e.name, 50) || 'İsimsiz'}</b>${e.symbol ? ` (${clean(e.symbol, 15)})` : ''} · ${kind}`, '');
   L.push(...reasons.map(r => why[r]).filter(Boolean));

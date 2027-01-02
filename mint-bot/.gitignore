@@ -2,3 +2,5 @@
 state.json
 state.json.tmp
 node_modules
+follows.json
+follows.json.tmp

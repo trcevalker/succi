@@ -6,6 +6,7 @@ import { analyze } from './trust.js';
 import { wealthReader } from './wealth.js';
 import { riskCard, alarmCard } from './card.js';
 import { enrich, render, isSerial, isMutedSite, topHolder, dropTests, alarmTitle, esc, eth, market, ethUsdPrice, coinPrice, followersOf } from './info.js';
+import { XWatch } from './xwatch.js';
 import { Telegram } from './telegram.js';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -44,6 +45,7 @@ const cfg = {
   guests: JSON.parse(readFileSync(new URL('sercan.json', import.meta.url), 'utf8')), // SERCAN listesi: her token alımı bildirilir
   teams: JSON.parse(readFileSync(new URL('teams.json', import.meta.url), 'utf8')), // token çıkarması beklenen ekipler
   makers: JSON.parse(readFileSync(new URL('makers.json', import.meta.url), 'utf8')), // tutmuş tokenları çıkaran cüzdanlar
+  xwatch: { on: env('X_WATCH', '1') === '1', minFollowers: num('X_MIN_FOLLOWERS', 500), minSmart: num('X_MIN_SMART', 1), hours: 3 },
   explorer: 'https://explorer.inkonchain.com',
   payTokens: { '0x4200000000000000000000000000000000000006': 'WETH',
     '0x2d270e6886d130d724215a266106e6832161eaed': 'USDC', '0x0200c29006150606b650577bbe7b6248f58470c1': 'USDT0' },
@@ -144,6 +146,25 @@ async function sendLoop() {
   }
 }
 
+// X eşleşmesi kendi döngüsünde çalışır: servis bozulsa da tarama ve diğer bildirimler etkilenmez.
+const followsFile = here('follows.json');
+const readFollows = () => { try { return JSON.parse(readFileSync(followsFile, 'utf8')); } catch { return {}; } };
+const xw = new XWatch({
+  state, cfg: cfg.xwatch, log, smart: JSON.parse(readFileSync(here('smart.json'), 'utf8')), follows: readFollows(),
+  saveFollows: () => { writeFileSync(followsFile + '.tmp', JSON.stringify(xw.follows)); renameSync(followsFile + '.tmp', followsFile); },
+  onMatch: async x => {
+    const { entity } = await inspect(x.token);
+    state.outbox.push({ entity, reasons: ['xpost'], xpost: x }); save();
+  },
+});
+async function every(ms, name, job) {
+  for (;;) {
+    try { await job(); } catch (e) { log(`${name}:`, e.message); }
+    await sleep(ms);
+  }
+}
+const xLoops = () => cfg.xwatch.on ? [every(20000, 'X listesi', () => xw.scan()), every(5000, 'X kontrolü', () => xw.check()), every(18e5, 'X takip listesi', () => xw.refreshFollows())] : [];
+
 async function inspect(addr) {
   addr = addr.toLowerCase();
   const nft = decodeAddr(await chain.call(addr, SEL.baseERC20)) || await chain.call(addr, '0x01ffc9a780ac58cd' + '0'.repeat(56)).then(r => r && BigInt(r || 0) === 1n)
@@ -164,7 +185,7 @@ const HELP = `<b>Ink erken alım botu çalışıyor</b> ✅
 💎🛠 Listede olmasa da toplam ${cfg.devMinUsd / 1000}K dolar ve üstü varlığı olan biri proje çıkarınca (Ink, Ethereum, Base, Robinhood, BNB, Avalanche, HyperEVM). OpenSea mintleri dahil, aşağıdaki 🚫 kurallar ona uygulanmaz
 🌟🛠 OpenSea'de ${cfg.devMinFollowers} ve üstü takipçisi olan biri proje çıkarınca, OpenSea minti olsa bile
 🛒 SERCAN: arkadaşının ${Object.keys(cfg.guests).length} cüzdanından biri herhangi bir token alınca (değer sınırı yok, aynı token 24 saatte bir kez)
-⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
+${cfg.xwatch.on ? `𝕏 Hookit ya da Sentry'de çıkan tokenın CA'sını, tokena yazılan X hesabı kendisi paylaşınca (en az ${cfg.xwatch.minFollowers} takipçi ya da Ink'in tanınmışlarından ${cfg.xwatch.minSmart} takipçi)\n` : ''}⭐ Takip ettiğin kişi böyle bir projeyi alınca ya da yeni kontrat çıkarınca haber veririm.
 
 Yeni çıkan NFT ve Token + NFT projelerde ayrıca:
 👑 kurucu ücretli alım yapınca
@@ -251,4 +272,4 @@ async function commandLoop() {
 }
 
 log('bot başladı.', owner() ? '' : 'Telegramda botuna /start yaz.');
-await Promise.all([scanLoop(), sendLoop(), commandLoop()]);
+await Promise.all([scanLoop(), sendLoop(), commandLoop(), ...xLoops()]);
